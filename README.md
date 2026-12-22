@@ -1,0 +1,53 @@
+# TechStore | Quản lý cửa hàng điện thoại
+
+Ứng dụng Java Swing chạy cục bộ trên một máy, dùng JDK 17 và không cần thư viện ngoài.
+
+## Chạy thử trên Windows
+
+1. Giải nén gói TechStore-Nhom5.zip vào **thư mục mới có quyền ghi**.
+2. Mở thư mục TechStore-Nhom5 và chạy `Chay-TechStore.cmd`. Hoặc mở PowerShell tại thư mục có `TechStore.jar` và gõ `java -jar TechStore.jar`.
+3. Đăng nhập bằng một tài khoản mẫu trong bảng. Hai ô đăng nhập ban đầu để trống. Có thể nhấn Enter để đăng nhập.
+
+| Vai trò | Tên đăng nhập | Mật khẩu mẫu | Quyền |
+|---|---|---|---|
+| Quản lý | admin | admin123 | Quản lý danh mục, nhập, bán, xóa bản ghi chưa liên kết chứng từ và xem thống kê |
+| Nhân viên | nhanvien | 123456 | Tra cứu, thêm và sửa danh mục, nhập hàng, bán hàng, xem cảnh báo kho |
+
+Tài khoản mẫu dành cho thực hành. Ứng dụng chưa có màn hình đăng ký hay đổi mật khẩu. Khi khởi tạo cửa hàng mới, số liệu mẫu gồm 7 sản phẩm, 3 khách hàng, 1 phiếu nhập và 2 hóa đơn với doanh thu 73.970.000 đồng. Bộ dữ liệu cũ được đối chiếu riêng có 5 hóa đơn với doanh thu 213.950.000 đồng và không nằm trong gói ZIP.
+
+## Thao tác
+
+- **Tổng quan** hiển thị các máy còn từ 5 chiếc trở xuống. Quản lý có thể xem thêm doanh thu, hóa đơn và sản phẩm bán chạy.
+- **Sản phẩm và Khách hàng** hỗ trợ tìm kiếm, chọn dòng để sửa và làm mới biểu mẫu khi muốn nhập bản ghi khác.
+- **Nhập hàng** cho phép thêm từng dòng trước khi lưu cả phiếu. Hai dòng cùng mã nhưng khác giá nhập được giữ riêng. Xem lại ở thẻ Lịch sử nhập hàng.
+- **Bán hàng** cho phép nhấp đúp sản phẩm để thêm vào giỏ, sửa số lượng, chọn khách hàng hoặc giữ Khách lẻ. Nhập giảm giá và tiền khách đưa. Nút thanh toán chỉ khả dụng khi đủ tiền và giỏ hợp lệ.
+- **Xuất lại TXT** dùng khi giao dịch đã lưu nhưng chưa có bản in. Dùng mã hóa đơn của mình ở Bán hàng hoặc chọn hóa đơn trong Thống kê nếu là quản lý. Không thanh toán lần nữa. Tệp nằm trong `data/invoices/`.
+- **Thống kê** áp dụng cùng kỳ lọc cho các chỉ tiêu, biểu đồ và bảng bán chạy. Bảy ngày gần nhất gồm hôm nay và sáu ngày trước.
+- **Đăng xuất** xóa giỏ hàng, thông tin thu tiền và phiếu đang soạn. Hoàn tất giao dịch trước khi đổi người dùng.
+
+Cửa sổ khởi động trong vùng màn hình khả dụng, tối đa 1360 × 850. Khi thu nhỏ, menu bên chuyển thành danh sách phía trên, các vùng có thể xếp dọc. Cuộn trang và bảng để xem nội dung còn lại. Ở chiều rộng dưới 460 điểm ảnh có thể cần cuộn ngang.
+
+## Bảo quản dữ liệu
+
+Thư mục làm việc quyết định vị trí `data/`. Tệp CMD luôn chuyển về thư mục chứa nó. Khi mở từ IDE, đặt thư mục làm việc tại gốc dự án. Mỗi kho chỉ được mở một lần qua Main.
+
+Đóng ứng dụng và sao lưu toàn bộ `data/` trước khi nâng cấp. Năm tệp chính là users.dat, products.dat, customers.dat, imports.dat và invoices.dat. Nếu tệp hỏng hoặc bộ tệp không đầy đủ, giữ nguyên thư mục và kiểm tra bản sao lưu cùng thời điểm. Không xóa từng tệp để đặt lại số liệu. Chỉ dùng dữ liệu từ nguồn tin cậy.
+
+Thay đổi kho và chứng từ được ghi trong cùng một đợt. Dấu .pending giúp khôi phục lần ghi bị gián đoạn khi mở lại. Các tệp .bak chỉ dự phòng cho lần ghi gần nhất. Mật khẩu mới dùng PBKDF2 với salt riêng. Mật khẩu cũ chuyển sang dạng băm sau khi đăng nhập thành công. Bản sao lưu cũ có thể còn mật khẩu chưa băm, vì vậy cần giới hạn người truy cập.
+
+## Biên dịch và kiểm thử
+
+Mở PowerShell tại gốc dự án. Dùng hai lệnh sau để chạy trực tiếp mã nguồn sau khi sửa.
+
+```powershell
+javac -encoding UTF-8 -d bin -sourcepath src src/Main.java
+java -cp bin Main
+```
+
+Để đóng gói lại từ các lớp vừa biên dịch, chạy `jar --create --file TechStore.jar --main-class Main -C bin .` bằng công cụ jar trong thư mục bin của JDK.
+
+Chạy `.\tests\run.ps1` trên Windows có môi trường đồ họa và JDK 17. Mỗi lần chạy tạo thư mục KiemThu-... riêng có dữ liệu thử, nhật ký và ảnh. Bộ thử biên dịch lại từ src, kiểm tra dịch vụ, lưu và đọc lại sau khi khởi động, lỗi tệp, giao diện và thanh toán. Chế độ kiểm tra bản sao dữ liệu cũ được thực hiện riêng, không nằm trong lần chạy mặc định.
+
+Bộ thử Swing điều khiển thành phần và trình xử lý sự kiện, kết xuất ảnh từ cửa sổ ở 10 kích thước từ 355 × 320 đến 1920 × 1080. Kết quả phụ thuộc hệ điều hành, phông chữ và tỉ lệ hiển thị. Chưa khảo sát người dùng thực tế hay thử tải dài hạn.
+
+Mã nguồn nằm trong src với các gói model, repository, service, controller, view, util và exception. Các tệp kiểm thử nằm trong tests. Thư mục Kiem-tra-TechStore nếu có trong bản làm việc lưu kết quả đối chiếu trước khi sửa.
