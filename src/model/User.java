@@ -84,6 +84,23 @@ public class User implements Serializable {
         this.createdAt = createdAt;
     }
 
+    // Old serialized users lack these flags and therefore remain active.
+    private boolean locked;
+    private boolean temporary;
+
+    public boolean isLocked() { return locked; }
+    public void setLocked(boolean value) { locked = value; }
+    public boolean isTemporary() { return temporary; }
+    public void setTemporary(boolean value) { temporary = value; }
+
+    public User copy() {
+        User result = new User(username, password, fullName, role, phone, email);
+        result.createdAt = createdAt;
+        result.locked = locked;
+        result.temporary = temporary;
+        return result;
+    }
+
     @Override
     public String toString() {
         return fullName + " (" + username + " - " + role.getDisplayName() + ")";

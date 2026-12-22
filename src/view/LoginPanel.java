@@ -136,7 +136,14 @@ public class LoginPanel extends JPanel {
         String password = new String(txtPassword.getPassword()).trim();
 
         try {
-            User user = appController.getUserService().authenticate(username, password);
+            User user;
+            try {
+                user = appController.getUserService().authenticate(username, password);
+            } catch (service.UserService.TemporaryPassword required) {
+                user = AccountForms.change(this, appController.getUserService(), username, password);
+                if (user == null) { clearFields(); return; }
+            }
+            txtPassword.setText("");
             lblError.setText(" ");
             appController.onLoginSuccess(user);
         } catch (ValidationException | AuthenticationException ex) {

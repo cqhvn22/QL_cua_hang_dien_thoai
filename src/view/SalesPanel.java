@@ -1,9 +1,7 @@
 package view;
 
 import controller.AppController;
-import exception.DuplicateIdException;
 import exception.InsufficientStockException;
-import exception.NotFoundException;
 import exception.ValidationException;
 import model.Customer;
 import model.Invoice;
@@ -50,9 +48,6 @@ public class SalesPanel extends JPanel {
     private JLabel lblTotalAmount;
     private JTextField txtDiscount;
     private JLabel lblFinalAmount;
-    private JTextField txtCustomerCash;
-    private JLabel lblChange;
-    private JLabel changeTitle;
     private JButton btnCheckout;
     private boolean loading;
     private String lastInvoice;
@@ -215,7 +210,7 @@ public class SalesPanel extends JPanel {
         rightBottom.add(cartActions, BorderLayout.NORTH);
 
         // Calculations Grid
-        JPanel calcGrid = new JPanel(new GridLayout(5, 2, 8, 2));
+        JPanel calcGrid = new JPanel(new GridLayout(3, 2, 8, 2));
         calcGrid.setOpaque(false);
         calcGrid.setBorder(new CompoundBorder(new LineBorder(UIStyle.BORDER_COLOR, 1), new EmptyBorder(4, 9, 4, 9)));
 
@@ -237,31 +232,12 @@ public class SalesPanel extends JPanel {
         lblFinalAmount.setForeground(UIStyle.PRIMARY);
         lblFinalAmount.setHorizontalAlignment(SwingConstants.RIGHT);
 
-        txtCustomerCash = UIStyle.createTextField();
-        UIStyle.moneyField(txtCustomerCash);
-        txtCustomerCash.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { recalculateAmounts(); }
-            public void removeUpdate(DocumentEvent e) { recalculateAmounts(); }
-            public void changedUpdate(DocumentEvent e) { recalculateAmounts(); }
-        });
-
-        lblChange = new JLabel("0 đ");
-        lblChange.setFont(UIStyle.FONT_BOLD);
-        lblChange.setForeground(UIStyle.SUCCESS);
-        lblChange.setHorizontalAlignment(SwingConstants.RIGHT);
-
         calcGrid.add(new JLabel("Tổng tiền hàng:"));
         calcGrid.add(lblTotalAmount);
         calcGrid.add(new JLabel("Giảm giá (đ)"));
         calcGrid.add(txtDiscount);
         calcGrid.add(new JLabel("KHÁCH PHẢI TRẢ:"));
         calcGrid.add(lblFinalAmount);
-        calcGrid.add(new JLabel("Tiền khách đưa (đ):"));
-        calcGrid.add(txtCustomerCash);
-        changeTitle = new JLabel("Tiền thừa");
-        calcGrid.add(changeTitle);
-        calcGrid.add(lblChange);
-
         rightBottom.add(calcGrid, BorderLayout.CENTER);
 
         // Checkout button
@@ -417,7 +393,6 @@ public class SalesPanel extends JPanel {
     private void clearCart() {
         cartItems.clear();
         txtDiscount.setText("0");
-        txtCustomerCash.setText("");
         refreshCartTable();
     }
 
@@ -466,23 +441,16 @@ public class SalesPanel extends JPanel {
     private void recalculateAmounts() {
         double total = cartItems.stream().mapToDouble(InvoiceDetail::getTotalAmount).sum();
         lblTotalAmount.setText(FormatUtil.formatCurrency(total));
-        btnCheckout.setEnabled(false);
-        lblFinalAmount.setText("—");
-        lblChange.setForeground(UIStyle.DANGER);
         try {
             double due = total - discount();
-            if (due < 0) throw new ValidationException("Giảm quá tổng tiền");
+            if (due < 0) throw new ValidationException("Giảm giá vượt tổng tiền");
+            lblFinalAmount.setForeground(UIStyle.PRIMARY);
             lblFinalAmount.setText(FormatUtil.formatCurrency(due));
-            boolean blank = txtCustomerCash.getText().isBlank();
-            double paid = blank ? 0 : ValidationUtil.validatePositiveNumber(txtCustomerCash.getText(), "Tiền khách đưa");
-            boolean enough = paid >= due;
-            changeTitle.setText(enough ? "Tiền thừa" : "Còn thiếu");
-            lblChange.setForeground(enough ? UIStyle.SUCCESS : UIStyle.DANGER);
-            lblChange.setText(FormatUtil.formatCurrency(Math.abs(paid-due)));
-            btnCheckout.setEnabled(!cartItems.isEmpty() && enough);
+            btnCheckout.setEnabled(!cartItems.isEmpty());
         } catch (ValidationException ex) {
-            changeTitle.setText("Kiểm tra số tiền");
-            lblChange.setText("Không hợp lệ");
+            btnCheckout.setEnabled(false);
+            lblFinalAmount.setForeground(UIStyle.DANGER);
+            lblFinalAmount.setText("Kiểm tra giảm giá");
         }
     }
 
@@ -494,19 +462,16 @@ public class SalesPanel extends JPanel {
         String phone = txtCustomerPhone.getText().trim();
         String id = txtInvoiceId.getText().trim();
         try {
-            double cash = txtCustomerCash.getText().isBlank() ? 0 :
-                    ValidationUtil.validatePositiveNumber(txtCustomerCash.getText(),"Tiền khách đưa");
             boolean manual = c == guest || !name.equals(c.getName()) || !phone.equals(c.getPhone());
             Invoice invoice = new Invoice(id,manual ? "KH_LE" : c.getId(),name,phone,
                     appController.getCurrentUser().getUsername());
             for (InvoiceDetail d : cartItems) invoice.addDetail(d);
             invoice.setDiscount(discount());
-            appController.getSalesService().createInvoice(invoice, cash);
+            appController.getSalesService().createInvoice(invoice);
             String path = "data/invoices/" + id + ".txt";
             finish(id);
             int open = JOptionPane.showOptionDialog(this,
                     "Đã thanh toán " + FormatUtil.formatCurrency(invoice.getFinalAmount())
-                    + "\nTiền thừa " + FormatUtil.formatCurrency(cash-invoice.getFinalAmount())
                     + "\nĐã lưu " + path, "Thanh toán hoàn tất", JOptionPane.DEFAULT_OPTION,
                     JOptionPane.INFORMATION_MESSAGE, null, new String[]{"Mở hóa đơn","Đóng"}, "Đóng");
             if (open == 0) {
@@ -531,7 +496,6 @@ public class SalesPanel extends JPanel {
     private void resetSalesForm() {
         txtInvoiceId.setText("HD" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMddHHmmssSSS")));
         txtDiscount.setText("0");
-        txtCustomerCash.setText("");
         spQuantity.setValue(1);
         cartItems.clear();
         refreshCartTable();

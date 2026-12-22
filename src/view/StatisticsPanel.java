@@ -19,6 +19,18 @@ public class StatisticsPanel extends JPanel {
 
     private final RevenueChart chart = new RevenueChart();
     private JComboBox<String> cbTimeFilter;
+    private final JComboBox<String> seller = UIStyle.createComboBox(new String[]{"Tất cả thu ngân"});
+    private final JTextField query = new JTextField() {
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (getText().isEmpty() && !hasFocus()) {
+                g.setColor(UIStyle.TEXT_MUTED);
+                String hint = getWidth() < 328 ? "Tìm hóa đơn" : "Tìm mã hóa đơn, tên khách hoặc số điện thoại";
+                g.drawString(hint, getInsets().left, (getHeight() + g.getFontMetrics().getAscent()) / 2 - 1);
+            }
+        }
+    };
+    private boolean loading;
     private JLabel lblFilteredRevenue;
     private JLabel lblFilteredOrders;
     private JLabel lblFilteredItemsSold;
@@ -71,7 +83,24 @@ public class StatisticsPanel extends JPanel {
 
         topHeader.add(lblTitle, BorderLayout.WEST);
         topHeader.add(filterPanel, BorderLayout.EAST);
-        add(Page.toolbar(lblTitle, filterPanel, 680), BorderLayout.NORTH);
+        JPanel filters = new JPanel(new BorderLayout(0, 8));
+        filters.setOpaque(false);
+        filters.add(Page.toolbar(lblTitle, filterPanel, 680), BorderLayout.NORTH);
+        JPanel lookup = new JPanel(new BorderLayout(8, 0));
+        lookup.setOpaque(false);
+        seller.setPreferredSize(new Dimension(155, 34));
+        seller.addActionListener(e -> applyFilter());
+        query.setFont(UIStyle.FONT_REGULAR);
+        query.setBorder(UIStyle.createTextField().getBorder());
+        query.setToolTipText("Tìm theo mã hóa đơn, tên khách hàng hoặc số điện thoại");
+        query.getDocument().addDocumentListener(new TextChange(this::applyFilter));
+        JButton clear = UIStyle.createSecondaryButton("Bỏ lọc");
+        clear.addActionListener(e -> showSeller(null));
+        lookup.add(seller, BorderLayout.WEST);
+        lookup.add(query);
+        lookup.add(clear, BorderLayout.EAST);
+        filters.add(lookup);
+        add(filters, BorderLayout.NORTH);
 
         // Center Content
         JPanel centerPanel = new JPanel(new BorderLayout(15, 15));
@@ -211,11 +240,34 @@ public class StatisticsPanel extends JPanel {
     }
 
     public void loadData() {
+        if (!appController.isAdmin()) return;
+        String previous = seller.getSelectedIndex() > 0 ? (String) seller.getSelectedItem() : null;
+        var names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        appController.getUserService().getAllUsers().forEach(p -> names.add(p.username()));
+        for (Invoice i : appController.getSalesService().getAllInvoices())
+            if (i.getSellerUsername() != null) names.add(i.getSellerUsername());
+        loading = true;
+        seller.removeAllItems();
+        seller.addItem("Tất cả thu ngân");
+        names.forEach(seller::addItem);
+        if (previous != null && names.contains(previous)) seller.setSelectedItem(previous);
+        loading = false;
+        applyFilter();
+    }
+
+    void showSeller(String username) {
+        if (!appController.isAdmin()) return;
+        loading = true;
+        query.setText("");
+        cbTimeFilter.setSelectedIndex(0);
+        if (username == null) seller.setSelectedIndex(0);
+        else seller.setSelectedItem(username);
+        loading = false;
         applyFilter();
     }
 
     private void applyFilter() {
-        if (!appController.isAdmin()) return;
+        if (loading || !appController.isAdmin()) return;
         int filterIndex = cbTimeFilter.getSelectedIndex();
         LocalDate fromDate = null;
         LocalDate toDate = LocalDate.now();
@@ -230,6 +282,12 @@ public class StatisticsPanel extends JPanel {
 
         List<Invoice> invoices = appController.getStatisticsService().getInvoicesBetween(fromDate, toDate);
 
+        String name = seller.getSelectedIndex() > 0 ? (String) seller.getSelectedItem() : null;
+        String keyword = query.getText().strip().toLowerCase(java.util.Locale.ROOT);
+        invoices = invoices.stream().filter(i -> name == null || name.equalsIgnoreCase(i.getSellerUsername()))
+                .filter(i -> keyword.isEmpty() || (i.getId() + " " + i.getCustomerName() + " " +
+                        java.util.Objects.toString(i.getCustomerPhone(), "")).toLowerCase(java.util.Locale.ROOT)
+                        .contains(keyword)).toList();
         chart.showInvoices(invoices);
         // Calculate metrics
         double totalRev = 0;

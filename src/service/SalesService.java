@@ -32,7 +32,7 @@ public class SalesService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn: " + id));
     }
 
-    public synchronized Invoice createInvoice(Invoice invoice, double cash)
+    public synchronized Invoice createInvoice(Invoice invoice)
             throws ValidationException, DuplicateIdException, InsufficientStockException, NotFoundException {
         if (invoice == null) {
             throw new ValidationException("Thông tin hóa đơn không hợp lệ!");
@@ -75,8 +75,6 @@ public class SalesService {
         if (!ValidationUtil.validMoney(invoice.getTotalAmount()) || !ValidationUtil.validMoney(invoice.getDiscount())
                 || invoice.getDiscount() > invoice.getTotalAmount())
             throw new ValidationException("Giảm giá phải từ 0 đến tổng tiền hàng.");
-        if (!ValidationUtil.validMoney(cash) || cash < invoice.getFinalAmount())
-            throw new ValidationException("Chưa nhận đủ tiền. Cần thu " + FormatUtil.formatCurrency(invoice.getFinalAmount()));
         FileIOUtil.commit(productService.prepareStock(changes.values()), invoiceRepository.prepare(List.of(invoice)));
         try { exportInvoiceToTxt(invoice); }
         catch (FileIOUtil.StorageException e) { throw new ExportFailed(invoice.getId(), e); }

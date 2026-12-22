@@ -36,11 +36,11 @@ class UiCheck extends Check {
   var nav=(java.util.Map<?,?>)get(m,"navButtons");
   var del=(JButton)get(product,"btnDelete");var d2=(JButton)get(customer,"btnDelete");var stat=(JButton)nav.get("STATISTICS");
   test("TC07",a.isAdmin()&&m.isVisible()&&del.isEnabled()&&d2.isEnabled()&&stat.isVisible(),"admin Enter, dashboard, delete enabled, statistics visible");
-  for(String name:new String[]{"DASHBOARD","PRODUCT","CUSTOMER","IMPORT","SALES","STATISTICS"}){
+  for(String name:new String[]{"DASHBOARD","PRODUCT","CUSTOMER","IMPORT","SALES","STATISTICS","STAFF"}){
    ((JButton)nav.get(name)).doClick(0);
    if(name.equals("SALES")){
     tbl(sales,"tblProducts").setRowSelectionInterval(0,0);action(sales,"addToCart");
-    box(sales,"txtDiscount").setText("500000");box(sales,"txtCustomerCash").setText("30000000");
+    box(sales,"txtDiscount").setText("500000");test("Direct checkout",((JButton)get(sales,"btnCheckout")).isEnabled(),"valid cart with discount");
    }
    if(name.equals("IMPORT")){action(imp,"addItemToReceipt");}
    if(name.equals("STATISTICS"))tbl(stats,"tblInvoices").setRowSelectionInterval(0,0);
@@ -59,7 +59,7 @@ class UiCheck extends Check {
   test("Revenue permission",rejects(SecurityException.class,()->st.getTotalRevenue()),"employee revenue denied");
   test("Employee service",rejects(ValidationException.class,()->p.deleteProduct("DT07")),"delete forbidden");
   test("TC08",!a.isAdmin()&&!del.isEnabled()&&!d2.isEnabled()&&!stat.isVisible()&&m.isVisible(),"employee Enter, delete disabled and statistics hidden");f.setSize(1360,850);capture("employee");
-  m.showContentCard("SALES");test("Session reset",tbl(sales,"tblCart").getRowCount()==0&&tbl(imp,"tblImportItems").getRowCount()==0&&box(sales,"txtCustomerCash").getText().isEmpty(),"empty cart, receipt, cash");log("employee sees previous cart rows="+tbl(sales,"tblCart").getRowCount()+" discount="+box(sales,"txtDiscount").getText()+" cash="+box(sales,"txtCustomerCash").getText()+" import rows="+tbl(imp,"tblImportItems").getRowCount());capture("employee-sale");f.dispose();
+  m.showContentCard("SALES");test("Session reset",tbl(sales,"tblCart").getRowCount()==0&&tbl(imp,"tblImportItems").getRowCount()==0&&!((JButton)get(sales,"btnCheckout")).isEnabled(),"empty cart, receipt, checkout disabled");log("employee sees previous cart rows="+tbl(sales,"tblCart").getRowCount()+" discount="+box(sales,"txtDiscount").getText()+" import rows="+tbl(imp,"tblImportItems").getRowCount());capture("employee-sale");f.dispose();
   var repo=new InvoiceRepository();var x=sale("HD001",1,0);var y=sale("HD002",2,0);y.setInvoiceDate(LocalDateTime.now().minusDays(7));repo.update(x);repo.update(y);init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
   test("TC05",st.getTotalRevenue()==30000000&&st.getTotalInvoicesCount()==2,"10000000 + 20000000 = "+(long)st.getTotalRevenue());
   f=new MainFrame(a);f.addNotify();f.validate();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));m=(MainLayout)get(f,"mainLayout");m.showContentCard("STATISTICS");stats=get(m,"statisticsPanel");var filter=(JComboBox<?>)get(stats,"cbTimeFilter");filter.setSelectedIndex(1);var top=tbl(stats,"tblTopProducts");var inv=tbl(stats,"tblInvoices");var rev=(JLabel)get(stats,"lblFilteredRevenue");

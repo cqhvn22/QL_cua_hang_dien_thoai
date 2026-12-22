@@ -10,20 +10,24 @@
 
 | Vai trò | Tên đăng nhập | Mật khẩu mẫu | Quyền |
 |---|---|---|---|
-| Quản lý | admin | admin123 | Quản lý danh mục, nhập, bán, xóa bản ghi chưa liên kết chứng từ và xem thống kê |
+| Quản lý | admin | admin123 | Có các quyền của nhân viên, quản lý tài khoản, xóa bản ghi chưa liên kết chứng từ và xem thống kê theo thu ngân |
 | Nhân viên | nhanvien | 123456 | Tra cứu, thêm và sửa danh mục, nhập hàng, bán hàng, xem cảnh báo kho |
 
-Tài khoản mẫu dành cho thực hành. Ứng dụng chưa có màn hình đăng ký hay đổi mật khẩu. Khi khởi tạo cửa hàng mới, số liệu mẫu gồm 7 sản phẩm, 3 khách hàng, 1 phiếu nhập và 2 hóa đơn với doanh thu 73.970.000 đồng. Bộ dữ liệu cũ được đối chiếu riêng có 5 hóa đơn với doanh thu 213.950.000 đồng và không nằm trong gói ZIP.
+Tài khoản mẫu dành cho thực hành. Cả hai vai trò có thể đổi mật khẩu từ menu Tài khoản. Chỉ quản lý được cấp tài khoản trong mục Nhân viên. Khi khởi tạo cửa hàng mới, số liệu mẫu gồm 7 sản phẩm, 3 khách hàng, 1 phiếu nhập và 2 hóa đơn với doanh thu 73.970.000 đồng. Bộ dữ liệu cũ được đối chiếu riêng có 5 hóa đơn với doanh thu 213.950.000 đồng và không nằm trong gói ZIP.
 
 ## Thao tác
 
 - **Tổng quan** hiển thị các máy còn từ 5 chiếc trở xuống. Quản lý có thể xem thêm doanh thu, hóa đơn và sản phẩm bán chạy.
 - **Sản phẩm và Khách hàng** hỗ trợ tìm kiếm, chọn dòng để sửa và làm mới biểu mẫu khi muốn nhập bản ghi khác.
 - **Nhập hàng** cho phép thêm từng dòng trước khi lưu cả phiếu. Hai dòng cùng mã nhưng khác giá nhập được giữ riêng. Xem lại ở thẻ Lịch sử nhập hàng.
-- **Bán hàng** cho phép nhấp đúp sản phẩm để thêm vào giỏ, sửa số lượng, chọn khách hàng hoặc giữ Khách lẻ. Nhập giảm giá và tiền khách đưa. Nút thanh toán chỉ khả dụng khi đủ tiền và giỏ hợp lệ.
+- **Bán hàng** cho phép nhấp đúp sản phẩm để thêm vào giỏ, sửa số lượng, chọn khách hàng hoặc giữ Khách lẻ. Nhập giảm giá nếu có, sau đó bấm **Thanh toán và xuất hóa đơn**. Phần mềm ghi nhận số tiền sau giảm giá, trừ kho và tự lưu hóa đơn TXT. Chọn **Mở hóa đơn** để xem ngay.
 - **Xuất lại TXT** dùng khi giao dịch đã lưu nhưng chưa có bản in. Dùng mã hóa đơn của mình ở Bán hàng hoặc chọn hóa đơn trong Thống kê nếu là quản lý. Không thanh toán lần nữa. Tệp nằm trong `data/invoices/`.
-- **Thống kê** áp dụng cùng kỳ lọc cho các chỉ tiêu, biểu đồ và bảng bán chạy. Bảy ngày gần nhất gồm hôm nay và sáu ngày trước.
-- **Đăng xuất** xóa giỏ hàng, thông tin thu tiền và phiếu đang soạn. Hoàn tất giao dịch trước khi đổi người dùng.
+- **Nhân viên → Thêm nhân viên** cho phép quản lý nhập họ tên, thông tin liên hệ, vai trò và mật khẩu tạm. Tên đăng nhập dài 3–32 ký tự gồm chữ cái không dấu, số hoặc các dấu . _ - và không thay đổi sau khi tạo.
+- **Nhân viên → Sửa hồ sơ** dùng để đổi thông tin liên hệ và vai trò. Có thể tìm theo tên, tên đăng nhập, điện thoại hoặc email, rồi lọc theo vai trò và trạng thái. Chọn một dòng để xem số phiếu nhập và hóa đơn. Bấm **Xem hóa đơn** để chuyển sang Thống kê theo thu ngân đã chọn.
+- **Đặt lại mật khẩu** cấp mật khẩu tạm. Sau khi tạo hoặc đặt lại, người dùng phải thay mật khẩu tạm trước khi vào ứng dụng. Mật khẩu mới dài 8–128 ký tự, khác mật khẩu hiện tại và không có khoảng trắng ở hai đầu. Khi đang đăng nhập, chọn **Tài khoản → Đổi mật khẩu** và nhập mật khẩu hiện tại.
+- **Khóa** ngăn đăng nhập và giữ lịch sử chứng từ. Chọn **Mở khóa** để cho phép đăng nhập lại. Chỉ xóa được tài khoản đã khóa chưa lập hóa đơn hay phiếu nhập. Hệ thống chặn đổi vai trò, khóa, đặt lại mật khẩu và xóa đối với tài khoản đang đăng nhập và tài khoản admin mặc định.
+- **Thống kê** cho phép lọc theo thời gian và thu ngân, tìm theo mã hóa đơn, tên khách hoặc số điện thoại. Các chỉ tiêu, biểu đồ và bảng bán chạy cùng sử dụng danh sách hóa đơn sau khi lọc. Nhấn **Bỏ lọc** để xem lại toàn bộ. Bảy ngày gần nhất gồm hôm nay và sáu ngày trước.
+- **Tài khoản → Đăng xuất** xóa giỏ hàng và phiếu đang soạn. Hoàn tất giao dịch trước khi đổi người dùng.
 
 Cửa sổ khởi động trong vùng màn hình khả dụng, tối đa 1360 × 850. Khi thu nhỏ, menu bên chuyển thành danh sách phía trên, các vùng có thể xếp dọc. Cuộn trang và bảng để xem nội dung còn lại. Ở chiều rộng dưới 460 điểm ảnh có thể cần cuộn ngang.
 
@@ -46,8 +50,25 @@ java -cp bin Main
 
 Để đóng gói lại từ các lớp vừa biên dịch, chạy `jar --create --file TechStore.jar --main-class Main -C bin .` bằng công cụ jar trong thư mục bin của JDK.
 
-Chạy `.\tests\run.ps1` trên Windows có môi trường đồ họa và JDK 17. Mỗi lần chạy tạo thư mục KiemThu-... riêng có dữ liệu thử, nhật ký và ảnh. Bộ thử biên dịch lại từ src, kiểm tra dịch vụ, lưu và đọc lại sau khi khởi động, lỗi tệp, giao diện và thanh toán. Chế độ kiểm tra bản sao dữ liệu cũ được thực hiện riêng, không nằm trong lần chạy mặc định.
+Chạy `.\tests\run.ps1` trên Windows có môi trường đồ họa và JDK 17. Mỗi lần chạy tạo thư mục KiemThu-... riêng có dữ liệu thử, nhật ký và ảnh. Bộ thử gồm 35 ca chính. Các ca TC21–TC35 trong tests/StaffCheck.java kiểm tra quản lý nhân viên, mật khẩu, phân quyền và thống kê theo thu ngân. Bộ thử biên dịch lại từ src, kiểm tra dịch vụ, lưu và đọc lại sau khi khởi động, lỗi tệp, giao diện và thanh toán. Chế độ kiểm tra bản sao dữ liệu cũ được thực hiện riêng, không nằm trong lần chạy mặc định.
 
 Bộ thử Swing điều khiển thành phần và trình xử lý sự kiện, kết xuất ảnh từ cửa sổ ở 10 kích thước từ 355 × 320 đến 1920 × 1080. Kết quả phụ thuộc hệ điều hành, phông chữ và tỉ lệ hiển thị. Chưa khảo sát người dùng thực tế hay thử tải dài hạn.
 
 Mã nguồn nằm trong src với các gói model, repository, service, controller, view, util và exception. Các tệp kiểm thử nằm trong tests. Thư mục Kiem-tra-TechStore nếu có trong bản làm việc lưu kết quả đối chiếu trước khi sửa.
+
+## Tra cứu mã nguồn khi thuyết trình
+
+Các số dòng dưới đây áp dụng cho mã nguồn trong gói này. Khi ôn phần mới, có thể đặt điểm dừng tại hàm xử lý trên giao diện, sau đó đi vào UserService để theo dõi kiểm tra quyền và ghi dữ liệu.
+
+| Tệp trong src | Hàm và dòng bắt đầu | Nội dung cần giải thích |
+|---|---|---|
+| view/MainLayout.java | `showContentCard()` (dòng 136), `updateSessionUser()` (dòng 168) | Chuyển trang và cập nhật menu theo quyền người đăng nhập. |
+| view/StaffPanel.java | `filter()` (dòng 176), `updateSelection()` (dòng 202) | Lọc danh sách, đếm chứng từ và bật hoặc tắt nút theo tài khoản đã chọn. |
+| view/StaffPanel.java | `editProfile()` (dòng 229), `confirmChange()` (dòng 238) | Mở hồ sơ và xác nhận thao tác khóa, mở khóa hoặc xóa. |
+| view/AccountForms.java | `edit()` (dòng 91), `reset()` (dòng 113), `change()` (dòng 121) | Nhập thông tin tài khoản, đặt lại mật khẩu hoặc đổi mật khẩu. |
+| service/UserService.java | `requireAdmin()` (dòng 59), `checkOther()` (dòng 71) | Kiểm tra quyền quản lý và bảo vệ tài khoản đặc biệt. |
+| service/UserService.java | `register()` (dòng 97), `getAllUsers()` (dòng 116), `updateProfile()` (dòng 122) | Tạo tài khoản, trả danh sách không chứa mật khẩu và cập nhật hồ sơ. |
+| service/UserService.java | `setLocked()` (dòng 138), `deleteUser()` (dòng 167) | Khóa hoặc mở khóa, kiểm tra chứng từ trước khi xóa. |
+| view/LoginPanel.java | `performLogin()` (dòng 134) | Đăng nhập và yêu cầu thay mật khẩu tạm. |
+| service/UserService.java | `authenticate()` (dòng 48), `resetPassword()` (dòng 145), `changePassword()` (dòng 151), `replacePassword()` (dòng 158) | Kiểm tra đăng nhập, phân biệt mật khẩu tạm với mật khẩu do người dùng tự đổi và lưu dạng băm. |
+| view/StatisticsPanel.java | `applyFilter()` (dòng 269), `showSelectedInvoiceDetails()` (dòng 331) | Lọc hóa đơn, cập nhật số liệu và hiển thị các dòng hàng của hóa đơn được chọn. |

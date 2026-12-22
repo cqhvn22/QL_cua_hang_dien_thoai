@@ -45,27 +45,27 @@ class Check {
   test("TC14",rejects(ValidationException.class,()->im.createImportReceipt(receipt("BAD",0,10)))&&rejects(ValidationException.class,()->im.createImportReceipt(receipt("BAD",1,-1)))&&stock()==5&&disk()==5,"qty 0 / negative cost, stock="+disk());
   int before=stock();im.createImportReceipt(receipt("PN_TEST",3,7200000));
   test("TC03",before==5&&disk()==8&&im.getReceiptById("PN_TEST").getTotalAmount()==21600000&&p.getProductById("TEST01").getCostPrice()==7200000,"5 + 3 = "+disk()+", import total="+(long)im.getReceiptById("PN_TEST").getTotalAmount());
-  test("TC04",rejects(InsufficientStockException.class,()->s.createInvoice(sale("NOS",9,0),100000000))&&stock()==8&&disk()==8,"sell 9, stock="+disk());
-  test("TC17",rejects(ValidationException.class,()->s.createInvoice(sale("EMPTY",0,0),100000000))&&rejects(DuplicateIdException.class,()->s.createInvoice(sale("HD001",1,0),100000000))&&disk()==8&&stock()==8,"empty cart and duplicate id, stock="+disk());
-  Invoice v=s.createInvoice(sale("HD_TEST",2,500000),100000000);
+  test("TC04",rejects(InsufficientStockException.class,()->s.createInvoice(sale("NOS",9,0)))&&stock()==8&&disk()==8,"sell 9, stock="+disk());
+  test("TC17",rejects(ValidationException.class,()->s.createInvoice(sale("EMPTY",0,0)))&&rejects(DuplicateIdException.class,()->s.createInvoice(sale("HD001",1,0)))&&disk()==8&&stock()==8,"empty cart and duplicate id, stock="+disk());
+  Invoice v=s.createInvoice(sale("HD_TEST",2,500000));
   var txt=Files.readString(Path.of("data/invoices/HD_TEST.txt")).replaceAll("[.,]","");
   test("TC16",disk()==6&&v.getFinalAmount()==19500000&&txt.contains("19500000")&&txt.contains("500000")&&txt.contains("Demo X")&&txt.contains("HD_TEST"),"8 - 2 = "+disk()+", amount="+(long)v.getFinalAmount()+", TXT");
  }
  static void resume()throws Exception{
   init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));test("3.3 restart",stock()==6&&im.getReceiptById("PN_TEST").getTotalAmount()==21600000&&s.getInvoiceById("HD_TEST").getFinalAmount()==19500000&&st.getTotalRevenue()==93470000&&st.getTotalInvoicesCount()==3,"stock="+stock()+" revenue="+(long)st.getTotalRevenue()+" invoices="+st.getTotalInvoicesCount());
   test("Linked product",rejects(ValidationException.class,()->p.deleteProduct("TEST01")),"cannot delete referenced product");
-  test("Bad sales", rejects(ValidationException.class,()->s.createInvoice(sale("LOW",1,0),1000))
-       &&rejects(ValidationException.class,()->s.createInvoice(sale("HIGH",1,10000001),10000000))
-       &&rejects(ValidationException.class,()->s.createInvoice(sale("QTY",-1,0),0))
-       &&rejects(ValidationException.class,()->s.createInvoice(sale("NAN",1,0),Double.NaN))
-       &&disk()==6,"short cash, excessive discount, negative quantity, NaN");
+  var nan=sale("NAN",1,0);nan.setDiscount(Double.NaN);
+  test("Bad sales", rejects(ValidationException.class,()->s.createInvoice(sale("HIGH",1,10000001)))
+       &&rejects(ValidationException.class,()->s.createInvoice(sale("QTY",-1,0)))
+       &&rejects(ValidationException.class,()->s.createInvoice(nan))
+       &&disk()==6,"excessive discount, negative quantity, NaN discount");
   var r=receipt("PART",3,7200000);r.addDetail(new ImportDetail("DT02","Test",0,2000000));
   boolean rejected=rejects(ValidationException.class,()->im.createImportReceipt(r));
   test("TC15",rejected&&disk()==6&&stock()==6&&!new ImportReceiptRepository().existsById("PART"),"rejected="+rejected+" receipt saved="+new ImportReceiptRepository().existsById("PART")+" before=6 after="+disk());
   var v=sale("DUP",5,0);v.addDetail(new InvoiceDetail("TEST01","Demo X",5,10000000));int b=stock();
-  try{s.createInvoice(v,100000000);log("duplicate lines accepted");}catch(AppException e){log("duplicate lines "+e);}
+  try{s.createInvoice(v);log("duplicate lines accepted");}catch(AppException e){log("duplicate lines "+e);}
   test("TC18a",stock()==b&&disk()==b&&!new InvoiceRepository().existsById("DUP"),"5+5 before="+b+" after(memory)="+stock()+" disk="+disk());
-  init();var z=sale("NEG",1,-500000);boolean no=rejects(ValidationException.class,()->s.createInvoice(z,100000000));test("TC18b",no&&disk()==6,"discount=-500000 rejected, stock unchanged");
+  init();var z=sale("NEG",1,-500000);boolean no=rejects(ValidationException.class,()->s.createInvoice(z));test("TC18b",no&&disk()==6,"discount=-500000 rejected, stock unchanged");
  }
  static void faults(String mode)throws Exception{
   init();p.addProduct(prod("TEST01"));
@@ -76,13 +76,13 @@ class Check {
    return;
   }
   Path out=Path.of("data/invoices/FAILTXT.txt"); Files.createDirectories(out);
-  boolean txt=rejects(SalesService.ExportFailed.class,()->s.createInvoice(sale("FAILTXT",1,0),10000000));
+  boolean txt=rejects(SalesService.ExportFailed.class,()->s.createInvoice(sale("FAILTXT",1,0)));
   test("TC20-TXT",txt && !Files.isRegularFile(out) && disk()==4 && new InvoiceRepository().existsById("FAILTXT"),"saved bill, export failure reported");
   Files.move(out,out.resolveSibling("blocked"));
   s.exportInvoiceToTxt(s.getInvoiceById("FAILTXT"));
   test("TXT retry",Files.isRegularFile(out)&&disk()==4,"re-export without stock changes");
   var f=Path.of("data/invoices.dat");Files.move(f,f.resolveSibling("invoices-backup.dat"));Files.createDirectory(f);
-  boolean dat=rejects(util.FileIOUtil.StorageException.class,()->s.createInvoice(sale("FAILDAT",1,0),10000000));
+  boolean dat=rejects(util.FileIOUtil.StorageException.class,()->s.createInvoice(sale("FAILDAT",1,0)));
   test("TC20-DAT",dat&&!Files.isRegularFile(f)&&stock()==4&&disk()==4&&!Files.exists(Path.of("data/invoices/FAILDAT.txt"))&&s.getAllInvoices().size()==3,"DAT error, stock and invoice count unchanged");
   Files.move(f, f.resolveSibling("blocked-dat"));
   Files.move(f.resolveSibling("invoices-backup.dat"),f);

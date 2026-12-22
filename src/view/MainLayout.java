@@ -23,9 +23,10 @@ public class MainLayout extends JPanel {
     private final ImportPanel importPanel;
     private final SalesPanel salesPanel;
     private final StatisticsPanel statisticsPanel;
+    private final StaffPanel staffPanel;
     private final Map<String,JButton> navButtons = new LinkedHashMap<>();
-    private final String[] names = {"DASHBOARD","PRODUCT","CUSTOMER","IMPORT","SALES","STATISTICS"};
-    private final String[] titles = {"Tổng quan","Sản phẩm","Khách hàng","Nhập hàng","Bán hàng","Thống kê"};
+    private final String[] names = {"DASHBOARD","PRODUCT","CUSTOMER","IMPORT","SALES","STATISTICS","STAFF"};
+    private final String[] titles = {"Tổng quan","Sản phẩm","Khách hàng","Nhập hàng","Bán hàng","Thống kê","Nhân viên"};
     private String currentCard = "DASHBOARD";
     private boolean updating;
 
@@ -38,12 +39,17 @@ public class MainLayout extends JPanel {
         importPanel = new ImportPanel(app);
         salesPanel = new SalesPanel(app);
         statisticsPanel = new StatisticsPanel(app);
+        staffPanel = new StaffPanel(app, this::refreshHeader, username -> {
+            showContentCard("STATISTICS");
+            statisticsPanel.showSeller(username);
+        });
         contentPanel.add(Page.wrap(dashboardPanel, 880, 630, 1010), names[0]);
         contentPanel.add(Page.wrap(productPanel, 850, 660, 1020), names[1]);
         contentPanel.add(Page.wrap(customerPanel, 850, 580, 890), names[2]);
         contentPanel.add(Page.wrap(importPanel, 800, 568, 800), names[3]);
         contentPanel.add(Page.wrap(salesPanel, 890, 657, 1330), names[4]);
-        contentPanel.add(Page.wrap(statisticsPanel, 880, 690, 1330), names[5]);
+        contentPanel.add(Page.wrap(statisticsPanel, 880, 745, 1390), names[5]);
+        contentPanel.add(Page.wrap(staffPanel, 870, 580, 740), names[6]);
         add(contentPanel);
         add(header(), BorderLayout.NORTH);
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
@@ -88,7 +94,12 @@ public class MainLayout extends JPanel {
         end.setOpaque(false);
         lblUserInfo.setFont(UIStyle.FONT_BOLD);
         lblUserRole.setForeground(UIStyle.PRIMARY);
-        JButton logout = UIStyle.createSecondaryButton("Đăng xuất");
+        JButton account = UIStyle.createSecondaryButton("Tài khoản");
+        JPopupMenu actions = new JPopupMenu();
+        actions.add("Đổi mật khẩu").addActionListener(e -> changeOwnPassword());
+        actions.addSeparator();
+        JMenuItem logout = actions.add("Đăng xuất");
+        account.addActionListener(e -> actions.show(account, 0, account.getHeight()));
         logout.addActionListener(e -> {
             String msg = salesPanel.hasDraft() || importPanel.hasDraft()
                     ? "Đăng xuất sẽ bỏ giỏ hàng và phiếu nhập đang soạn. Tiếp tục?"
@@ -98,9 +109,18 @@ public class MainLayout extends JPanel {
         });
         end.add(lblUserInfo);
         end.add(lblUserRole);
-        end.add(logout);
+        end.add(account);
         bar.add(end, BorderLayout.EAST);
         return bar;
+    }
+
+    private void changeOwnPassword() {
+        User updated = AccountForms.change(this, appController.getUserService(),
+                appController.getCurrentUser().getUsername(), null);
+        if (updated != null) {
+            appController.setCurrentUser(updated);
+            JOptionPane.showMessageDialog(this, "Đã đổi mật khẩu.");
+        }
     }
 
     @Override public void doLayout() {
@@ -114,7 +134,7 @@ public class MainLayout extends JPanel {
     }
 
     public void showContentCard(String key) {
-        if (appController.getCurrentUser() == null || ("STATISTICS".equals(key) && !appController.isAdmin())) return;
+        if (appController.getCurrentUser() == null || (("STATISTICS".equals(key) || "STAFF".equals(key)) && !appController.isAdmin())) return;
         updating = true;
         try {
             for (int i=0; i<names.length; i++) {
@@ -132,18 +152,26 @@ public class MainLayout extends JPanel {
             case "IMPORT" -> importPanel.loadData();
             case "SALES" -> salesPanel.loadData();
             case "STATISTICS" -> statisticsPanel.loadData();
+            case "STAFF" -> staffPanel.loadData();
         }
     }
 
-    public void updateSessionUser(User user) {
+    private void refreshHeader() {
+        User user = appController.getCurrentUser();
         lblUserInfo.setText(user.getFullName());
         lblUserInfo.setPreferredSize(new Dimension(Math.min(185,lblUserInfo.getFontMetrics(
                 lblUserInfo.getFont()).stringWidth(user.getFullName())+6),24));
         lblUserRole.setText(user.getRole().getDisplayName());
+        revalidate();
+    }
+
+    public void updateSessionUser(User user) {
+        refreshHeader();
         boolean admin = appController.isAdmin();
+        navButtons.get("STAFF").setVisible(admin);
         navButtons.get("STATISTICS").setVisible(admin);
         updating = true;
-        menu.setModel(new DefaultComboBoxModel<>(Arrays.copyOf(titles, admin ? 6 : 5)));
+        menu.setModel(new DefaultComboBoxModel<>(Arrays.copyOf(titles, admin ? titles.length : 5)));
         updating = false;
         productPanel.updateRolePermissions();
         customerPanel.updateRolePermissions();
@@ -165,6 +193,7 @@ public class MainLayout extends JPanel {
                 case 2 -> { p.drawOval(6,1,6,6); p.drawArc(2,10,14,12,0,180); }
                 case 3 -> { p.drawLine(9,1,9,11); p.drawLine(5,7,9,11); p.drawLine(13,7,9,11); p.drawLine(2,15,16,15); }
                 case 4 -> { p.drawRect(2,6,14,10); p.drawArc(6,1,6,9,0,180); }
+                case 6 -> { p.drawOval(2,2,6,6); p.drawOval(11,3,4,4); p.drawArc(0,10,11,12,0,180); p.drawArc(9,10,8,12,0,125); }
                 case 5 -> { p.drawLine(3,16,3,9); p.drawLine(9,16,9,2); p.drawLine(15,16,15,6); }
             }
             p.dispose();

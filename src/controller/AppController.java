@@ -42,7 +42,7 @@ public class AppController {
         );
 
         // Initialize services
-        this.userService = new UserService(userRepository, this::isAdmin);
+        this.userService = new UserService(userRepository, this::getCurrentUser, this::hasDocuments);
         this.productService = new ProductService(productRepository, this::isAdmin, id ->
                 invoiceRepository.findAll().stream().flatMap(i -> i.getDetails().stream()).anyMatch(d -> id.equalsIgnoreCase(d.getProductId()))
                 || importReceiptRepository.findAll().stream().flatMap(i -> i.getDetails().stream()).anyMatch(d -> id.equalsIgnoreCase(d.getProductId())));
@@ -85,6 +85,11 @@ public class AppController {
         if (mainFrame != null) {
             mainFrame.showCard("LOGIN");
         }
+    }
+
+    private boolean hasDocuments(String username) {
+        return invoiceRepository.findAll().stream().anyMatch(i -> username.equalsIgnoreCase(i.getSellerUsername()))
+                || importReceiptRepository.findAll().stream().anyMatch(r -> username.equalsIgnoreCase(r.getCreatedBy()));
     }
 
     // Service getters
