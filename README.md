@@ -55,22 +55,3 @@ Chạy `.\tests\run.ps1` trên Windows có môi trường đồ họa và JDK 17
 Bộ thử Swing điều khiển thành phần và trình xử lý sự kiện, kết xuất ảnh từ cửa sổ ở 10 kích thước từ 355 × 320 đến 1920 × 1080. Kết quả phụ thuộc hệ điều hành, phông chữ và tỉ lệ hiển thị. Chưa khảo sát người dùng thực tế hay thử tải dài hạn.
 
 Mã nguồn nằm trong src với các gói model, repository, service, controller, view, util và exception. Các tệp kiểm thử nằm trong tests. Thư mục Kiem-tra-TechStore nếu có trong bản làm việc lưu kết quả đối chiếu trước khi sửa.
-
-## Tra cứu mã nguồn khi thuyết trình
-
-Mở [bảng tra cứu](TRA_CUU.md) để tìm tên hàm, tên biến cũ và vị trí trong phiên bản tiếng Việt. Tên lớp, gói và đường dẫn dữ liệu giữ nguyên.
-
-| Chức năng | Vị trí | Hàm | Nhiệm vụ |
-|---|---|---|---|
-| Đăng nhập | [LoginPanel.java · dòng 126](src/view/LoginPanel.java#L126) | `xuLyDangNhap()` | Nhận tài khoản, xử lý mật khẩu tạm và mở phiên. |
-| Phân quyền | [MainLayout.java · dòng 141](src/view/MainLayout.java#L141) | `chuyenTrang()` | Chọn trang và kiểm tra quyền truy cập. |
-| Nhân viên | [UserService.java · dòng 110](src/service/UserService.java#L110) | `taoTaiKhoan()` | Kiểm tra tên đăng nhập, băm mật khẩu tạm và lưu tài khoản. |
-| Sản phẩm | [ProductService.java · dòng 35](src/service/ProductService.java#L35) | `themSanPham()` | Kiểm tra thông tin và từ chối mã đã tồn tại. |
-| Khách hàng | [CustomerService.java · dòng 66](src/service/CustomerService.java#L66) | `timKhachHang()` | Tìm khách theo từ khóa. |
-| Nhập hàng | [ImportService.java · dòng 32](src/service/ImportService.java#L32) | `lapPhieuNhap()` | Kiểm tra phiếu, cộng tồn và ghi phiếu nhập. |
-| Giỏ hàng | [SalesPanel.java · dòng 341](src/view/SalesPanel.java#L341) | `themVaoGio()` | Kiểm tra số lượng, gộp sản phẩm cùng mã. |
-| Tổng tiền | [SalesPanel.java · dòng 457](src/view/SalesPanel.java#L457) | `tinhLaiTien()` | Trừ giảm giá và cập nhật nút thanh toán. |
-| Thanh toán | [SalesPanel.java · dòng 474](src/view/SalesPanel.java#L474) | `thanhToan()` | Tạo hóa đơn từ giỏ và gọi lớp nghiệp vụ. |
-| Ghi hóa đơn | [SalesService.java · dòng 35](src/service/SalesService.java#L35) | `lapHoaDon()` | Kiểm tra giá và tồn, lưu hóa đơn, trừ kho và xuất TXT. |
-| Thống kê | [StatisticsPanel.java · dòng 270](src/view/StatisticsPanel.java#L270) | `apDungBoLoc()` | Lọc hóa đơn theo thời gian, thu ngân và từ khóa. |
-| Lưu dữ liệu | [FileIOUtil.java · dòng 62](src/util/FileIOUtil.java#L62) | `luuDongBo()` | Ghi các tệp trong cùng một giao dịch. |
