@@ -5,7 +5,6 @@ import java.util.*;
 
 public class InvoiceRepository extends FileRepository<Invoice> {
     public InvoiceRepository() {
-        super("invoices.dat", Invoice.class, Invoice::getId);
+        super("invoices.dat", Invoice.class, Invoice::layMa);
     }
-
 }

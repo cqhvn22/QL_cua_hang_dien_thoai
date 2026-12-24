@@ -1,6 +1,6 @@
 package model;
 
-import java.io.Serializable;
+import java.io.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,87 +8,119 @@ import java.util.List;
 public class ImportReceipt implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String id;
-    private LocalDateTime importDate;
-    private String supplier;
-    private String createdBy; // username
-    private double totalAmount;
-    private List<ImportDetail> details;
+    private String maPhieuNhap;
+    private LocalDateTime ngayNhap;
+    private String nhaCungCap;
+    private String nguoiLap;
+    private double tongTien;
+    private List<ImportDetail> dsChiTiet;
 
     public ImportReceipt() {
-        this.importDate = LocalDateTime.now();
-        this.details = new ArrayList<>();
+        this.ngayNhap = LocalDateTime.now();
+        this.dsChiTiet = new ArrayList<>();
     }
 
-    public ImportReceipt(String id, String supplier, String createdBy) {
-        this.id = id;
-        this.supplier = supplier;
-        this.createdBy = createdBy;
-        this.importDate = LocalDateTime.now();
-        this.details = new ArrayList<>();
-        this.totalAmount = 0;
+    public ImportReceipt(String maPhieuNhap, String nhaCungCap, String nguoiLap) {
+        this.maPhieuNhap = maPhieuNhap;
+        this.nhaCungCap = nhaCungCap;
+        this.nguoiLap = nguoiLap;
+        this.ngayNhap = LocalDateTime.now();
+        this.dsChiTiet = new ArrayList<>();
+        this.tongTien = 0;
     }
 
-    public String getId() {
-        return id;
+    public String layMa() {
+        return maPhieuNhap;
     }
 
-    public void setId(String id) {
-        this.id = id;
+    public void datMa(String maPhieuNhap) {
+        this.maPhieuNhap = maPhieuNhap;
     }
 
-    public LocalDateTime getImportDate() {
-        return importDate;
+    public LocalDateTime layNgayNhap() {
+        return ngayNhap;
     }
 
-    public void setImportDate(LocalDateTime importDate) {
-        this.importDate = importDate;
+    public void datNgayNhap(LocalDateTime ngayNhap) {
+        this.ngayNhap = ngayNhap;
     }
 
-    public String getSupplier() {
-        return supplier;
+    public String layNhaCungCap() {
+        return nhaCungCap;
     }
 
-    public void setSupplier(String supplier) {
-        this.supplier = supplier;
+    public void datNhaCungCap(String nhaCungCap) {
+        this.nhaCungCap = nhaCungCap;
     }
 
-    public String getCreatedBy() {
-        return createdBy;
+    public String layNguoiLap() {
+        return nguoiLap;
     }
 
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
+    public void datNguoiLap(String nguoiLap) {
+        this.nguoiLap = nguoiLap;
     }
 
-    public double getTotalAmount() {
-        return totalAmount;
+    public double layTongTien() {
+        return tongTien;
     }
 
-    public void setTotalAmount(double totalAmount) {
-        this.totalAmount = totalAmount;
+    public void datTongTien(double tongTien) {
+        this.tongTien = tongTien;
     }
 
-    public List<ImportDetail> getDetails() {
-        return details;
+    public List<ImportDetail> layChiTiet() {
+        return dsChiTiet;
     }
 
-    public void setDetails(List<ImportDetail> details) {
-        this.details = details;
-        calculateTotal();
+    public void datChiTiet(List<ImportDetail> dsChiTiet) {
+        this.dsChiTiet = dsChiTiet;
+        tinhTongTien();
     }
 
-    public void addDetail(ImportDetail detail) {
-        this.details.add(detail);
-        this.totalAmount += detail.getTotalAmount();
+    public void themChiTiet(ImportDetail chiTiet) {
+        this.dsChiTiet.add(chiTiet);
+        this.tongTien += chiTiet.layThanhTien();
     }
 
-    public void calculateTotal() {
-        this.totalAmount = 0;
-        if (this.details != null) {
-            for (ImportDetail d : this.details) {
-                this.totalAmount += d.getTotalAmount();
+    public void tinhTongTien() {
+        this.tongTien = 0;
+        if (this.dsChiTiet != null) {
+            for (ImportDetail dongNhap : this.dsChiTiet) {
+                this.tongTien += dongNhap.layThanhTien();
             }
         }
+    }
+
+    // Dùng tên cũ trong tệp .dat để đọc được dữ liệu của các bản trước.
+    private static final ObjectStreamField[] serialPersistentFields = {
+            new ObjectStreamField("id", String.class),
+            new ObjectStreamField("importDate", LocalDateTime.class),
+            new ObjectStreamField("supplier", String.class),
+            new ObjectStreamField("createdBy", String.class),
+            new ObjectStreamField("totalAmount", double.class),
+            new ObjectStreamField("details", List.class),
+    };
+
+    private void writeObject(ObjectOutputStream luongGhi) throws IOException {
+        ObjectOutputStream.PutField duLieu = luongGhi.putFields();
+        duLieu.put("id", maPhieuNhap);
+        duLieu.put("importDate", ngayNhap);
+        duLieu.put("supplier", nhaCungCap);
+        duLieu.put("createdBy", nguoiLap);
+        duLieu.put("totalAmount", tongTien);
+        duLieu.put("details", dsChiTiet);
+        luongGhi.writeFields();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void readObject(ObjectInputStream luongDoc) throws IOException, ClassNotFoundException {
+        ObjectInputStream.GetField duLieu = luongDoc.readFields();
+        maPhieuNhap = (String) duLieu.get("id", null);
+        ngayNhap = (LocalDateTime) duLieu.get("importDate", null);
+        nhaCungCap = (String) duLieu.get("supplier", null);
+        nguoiLap = (String) duLieu.get("createdBy", null);
+        tongTien = duLieu.get("totalAmount", 0.0);
+        dsChiTiet = (List<ImportDetail>) duLieu.get("details", null);
     }
 }

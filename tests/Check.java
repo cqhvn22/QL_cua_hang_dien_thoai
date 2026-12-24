@@ -13,95 +13,283 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.table.*;
 import java.io.File;
+
 class Check {
- static AppController a;
- static ProductService p;
- static SalesService s;
- static ImportService im;
- static StatisticsService st;
- static void init(){a=new AppController(); p=a.getProductService();s=a.getSalesService();im=a.getImportService();st=a.getStatisticsService();}
- static void log(Object x){System.out.println(x);}
- static void test(String id,boolean ok,Object msg){log(id+" "+(ok?"PASS":"FAIL")+" | "+msg); if(!ok) throw new AssertionError(id);}
- interface Op {void run() throws Exception;}
- static boolean rejects(Class<?> c,Op o) throws Exception {try{o.run();return false;}catch(Exception e){if(!c.isInstance(e))throw e; return true;}}
- static Product prod(String id){return new Product(id,"Demo X","Test",10000000,7000000,5,"");}
- static Invoice sale(String id,int n,int d){Invoice v=new Invoice(id,"KH01","Demo","0900000000","admin");if(n!=0)v.addDetail(new InvoiceDetail("TEST01","Demo X",n,10000000));v.setDiscount(d);return v;}
- static ImportReceipt receipt(String id,int n,int price){ImportReceipt r=new ImportReceipt(id,"Demo","admin");r.addDetail(new ImportDetail("TEST01","Demo X",n,price));return r;}
- static int stock() throws Exception{return p.getProductById("TEST01").getStockQuantity();}
- static int disk(){return new ProductRepository().findById("TEST01").get().getStockQuantity();}
- static void basic() throws Exception{
-  init();var u=a.getUserService();var c=a.getCustomerService();
-  a.onLoginSuccess(u.authenticate("admin","admin123"));
-  log("Seed | products="+st.getTotalProductsCount()+" customers="+st.getTotalCustomersCount()+" receipts="+im.getAllReceipts().size()+" invoices="+st.getTotalInvoicesCount()+" revenue="+(long)st.getTotalRevenue());
-  test("TC02",rejects(DuplicateIdException.class,()->p.addProduct(prod("DT01")))&&st.getTotalProductsCount()==7,"DT01; size="+st.getTotalProductsCount());
-  var bad=prod("EMPTY");bad.setName("");var neg=prod("NEG");neg.setPrice(-1);
-  test("TC10",rejects(ValidationException.class,()->p.addProduct(bad))&&rejects(ValidationException.class,()->p.addProduct(neg))&&st.getTotalProductsCount()==7,"empty name and negative price");
-  var q=prod("TEST01");q.setPrice(11000000);p.addProduct(q);p.updateProduct(prod("TEST01"));
-  test("TC11",p.searchProducts("test01").get(0).getPrice()==10000000&&p.searchProducts("Demo X").get(0).getId().equals("TEST01"),"11000000 -> 10000000, id/name");
-  test("TC12",rejects(ValidationException.class,()->c.addCustomer(new Customer("C1","Demo","123","",""))),"phone 123");
-  c.addCustomer(new Customer("C1","Demo","0900000000","",""));c.updateCustomer(new Customer("C1","Changed","0900000000","",""));
-  boolean found=c.searchCustomers("0900000000").get(0).getName().equals("Changed");c.deleteCustomer("C1");
-  test("TC13",a.isAdmin()&&found&&c.searchCustomers("0900000000").isEmpty(),"add, edit, phone search, delete as admin");
-  test("TC14",rejects(ValidationException.class,()->im.createImportReceipt(receipt("BAD",0,10)))&&rejects(ValidationException.class,()->im.createImportReceipt(receipt("BAD",1,-1)))&&stock()==5&&disk()==5,"qty 0 / negative cost, stock="+disk());
-  int before=stock();im.createImportReceipt(receipt("PN_TEST",3,7200000));
-  test("TC03",before==5&&disk()==8&&im.getReceiptById("PN_TEST").getTotalAmount()==21600000&&p.getProductById("TEST01").getCostPrice()==7200000,"5 + 3 = "+disk()+", import total="+(long)im.getReceiptById("PN_TEST").getTotalAmount());
-  test("TC04",rejects(InsufficientStockException.class,()->s.createInvoice(sale("NOS",9,0)))&&stock()==8&&disk()==8,"sell 9, stock="+disk());
-  test("TC17",rejects(ValidationException.class,()->s.createInvoice(sale("EMPTY",0,0)))&&rejects(DuplicateIdException.class,()->s.createInvoice(sale("HD001",1,0)))&&disk()==8&&stock()==8,"empty cart and duplicate id, stock="+disk());
-  Invoice v=s.createInvoice(sale("HD_TEST",2,500000));
-  var txt=Files.readString(Path.of("data/invoices/HD_TEST.txt")).replaceAll("[.,]","");
-  test("TC16",disk()==6&&v.getFinalAmount()==19500000&&txt.contains("19500000")&&txt.contains("500000")&&txt.contains("Demo X")&&txt.contains("HD_TEST"),"8 - 2 = "+disk()+", amount="+(long)v.getFinalAmount()+", TXT");
- }
- static void resume()throws Exception{
-  init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));test("3.3 restart",stock()==6&&im.getReceiptById("PN_TEST").getTotalAmount()==21600000&&s.getInvoiceById("HD_TEST").getFinalAmount()==19500000&&st.getTotalRevenue()==93470000&&st.getTotalInvoicesCount()==3,"stock="+stock()+" revenue="+(long)st.getTotalRevenue()+" invoices="+st.getTotalInvoicesCount());
-  test("Linked product",rejects(ValidationException.class,()->p.deleteProduct("TEST01")),"cannot delete referenced product");
-  var nan=sale("NAN",1,0);nan.setDiscount(Double.NaN);
-  test("Bad sales", rejects(ValidationException.class,()->s.createInvoice(sale("HIGH",1,10000001)))
-       &&rejects(ValidationException.class,()->s.createInvoice(sale("QTY",-1,0)))
-       &&rejects(ValidationException.class,()->s.createInvoice(nan))
-       &&disk()==6,"excessive discount, negative quantity, NaN discount");
-  var r=receipt("PART",3,7200000);r.addDetail(new ImportDetail("DT02","Test",0,2000000));
-  boolean rejected=rejects(ValidationException.class,()->im.createImportReceipt(r));
-  test("TC15",rejected&&disk()==6&&stock()==6&&!new ImportReceiptRepository().existsById("PART"),"rejected="+rejected+" receipt saved="+new ImportReceiptRepository().existsById("PART")+" before=6 after="+disk());
-  var v=sale("DUP",5,0);v.addDetail(new InvoiceDetail("TEST01","Demo X",5,10000000));int b=stock();
-  try{s.createInvoice(v);log("duplicate lines accepted");}catch(AppException e){log("duplicate lines "+e);}
-  test("TC18a",stock()==b&&disk()==b&&!new InvoiceRepository().existsById("DUP"),"5+5 before="+b+" after(memory)="+stock()+" disk="+disk());
-  init();var z=sale("NEG",1,-500000);boolean no=rejects(ValidationException.class,()->s.createInvoice(z));test("TC18b",no&&disk()==6,"discount=-500000 rejected, stock unchanged");
- }
- static void faults(String mode)throws Exception{
-  init();p.addProduct(prod("TEST01"));
-  if(mode.equals("broken")){
-   var f=Path.of("data/products.dat");Files.writeString(f,"invalid-test");
-   boolean caught=rejects(util.FileIOUtil.StorageException.class,Check::init);
-   test("TC06",caught && Files.readString(f).equals("invalid-test"),"corrupt file left intact, error reported");
-   return;
-  }
-  Path out=Path.of("data/invoices/FAILTXT.txt"); Files.createDirectories(out);
-  boolean txt=rejects(SalesService.ExportFailed.class,()->s.createInvoice(sale("FAILTXT",1,0)));
-  test("TC20-TXT",txt && !Files.isRegularFile(out) && disk()==4 && new InvoiceRepository().existsById("FAILTXT"),"saved bill, export failure reported");
-  Files.move(out,out.resolveSibling("blocked"));
-  s.exportInvoiceToTxt(s.getInvoiceById("FAILTXT"));
-  test("TXT retry",Files.isRegularFile(out)&&disk()==4,"re-export without stock changes");
-  var f=Path.of("data/invoices.dat");Files.move(f,f.resolveSibling("invoices-backup.dat"));Files.createDirectory(f);
-  boolean dat=rejects(util.FileIOUtil.StorageException.class,()->s.createInvoice(sale("FAILDAT",1,0)));
-  test("TC20-DAT",dat&&!Files.isRegularFile(f)&&stock()==4&&disk()==4&&!Files.exists(Path.of("data/invoices/FAILDAT.txt"))&&s.getAllInvoices().size()==3,"DAT error, stock and invoice count unchanged");
-  Files.move(f, f.resolveSibling("blocked-dat"));
-  Files.move(f.resolveSibling("invoices-backup.dat"),f);
-  var products=Path.of("data/products.dat");
-  Files.copy(products,Path.of("data/products.dat.bak"),StandardCopyOption.REPLACE_EXISTING);
-  Files.writeString(products,"interrupted");
-  Files.writeString(Path.of("data/.pending"),"+products.dat");
-  init();test("Recovery",stock()==4&&disk()==4,"restored interrupted write from backup");
- }
- public static void main(String[] args)throws Exception{
-  String mode=args[0];if(!Files.exists(Path.of("../.isolated-tech-check"))||!Path.of("").toAbsolutePath().getFileName().toString().equals(mode))throw new IllegalStateException("isolated directories only");
-  log(mode+" "+LocalDateTime.now()+" "+System.getProperty("os.name")+" java "+System.getProperty("java.version"));
-  switch(mode){
-   case "data-copy":init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
-   init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
-   test("Legacy",util.Passwords.encoded(a.getCurrentUser().getPassword()),"old account migrated and login verified");log("Provided copy | users="+a.getUserService().getAllUsers().size()+" products="+st.getTotalProductsCount()+" customers="+st.getTotalCustomersCount()+" receipts="+im.getAllReceipts().size()+" invoices="+st.getTotalInvoicesCount()+" revenue="+(long)st.getTotalRevenue());break;
-   case "flow":if(args.length==1)basic();else resume();break;
-   case "broken":case "io":faults(mode);break;
-   case "ui":UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());UIManager.put("Label.font",util.UIStyle.FONT_REGULAR);SwingUtilities.invokeAndWait(()->{try{UiCheck.run();}catch(Exception ex){throw new RuntimeException(ex);}finally{for(Window w:Window.getWindows())w.dispose();}});break;
-  }
- }
+    static AppController dieuKhien;
+    static ProductService xuLySanPham;
+    static SalesService xuLyBanHang;
+    static ImportService xuLyNhapHang;
+    static StatisticsService xuLyThongKe;
+
+    static void khoiTao() {
+        dieuKhien = new AppController();
+        xuLySanPham = dieuKhien.layDichVuSanPham();
+        xuLyBanHang = dieuKhien.layDichVuBanHang();
+        xuLyNhapHang = dieuKhien.layDichVuNhapHang();
+        xuLyThongKe = dieuKhien.layDichVuThongKe();
+    }
+
+    static void ghiNhatKy(Object noiDung) {
+        System.out.println(noiDung);
+    }
+
+    static void kiemTra(String ma, boolean hopLe, Object thongBao) {
+        ghiNhatKy(ma + " " + (hopLe ? "PASS" : "FAIL") + " | " + thongBao);
+        if (!hopLe)
+            throw new AssertionError(ma);
+    }
+
+    interface Op {
+        void thucHien() throws Exception;
+    }
+
+    static boolean biTuChoi(Class<?> loaiLoi, Op thaoTac) throws Exception {
+        try {
+            thaoTac.thucHien();
+            return false;
+        } catch (Exception loi) {
+            if (!loaiLoi.isInstance(loi))
+                throw loi;
+            return true;
+        }
+    }
+
+    static Product taoSanPhamThu(String ma) {
+        return new Product(ma, "Demo X", "Test", 10000000, 7000000, 5, "");
+    }
+
+    static Invoice taoHoaDonThu(String ma, int soLuong, int giamGia) {
+        Invoice hoaDon = new Invoice(ma, "KH01", "Demo", "0900000000", "admin");
+        if (soLuong != 0)
+            hoaDon.themChiTiet(new InvoiceDetail("TEST01", "Demo X", soLuong, 10000000));
+        hoaDon.datGiamGia(giamGia);
+        return hoaDon;
+    }
+
+    static ImportReceipt taoPhieuNhapThu(String ma, int soLuong, int giaNhap) {
+        ImportReceipt phieuNhap = new ImportReceipt(ma, "Demo", "admin");
+        phieuNhap.themChiTiet(new ImportDetail("TEST01", "Demo X", soLuong, giaNhap));
+        return phieuNhap;
+    }
+
+    static int layTonKho() throws Exception {
+        return xuLySanPham.timSanPhamTheoMa("TEST01").laySoLuongTon();
+    }
+
+    static int docTonKhoTuTep() {
+        return new ProductRepository().timTheoMa("TEST01").get().laySoLuongTon();
+    }
+
+    static void kiemTraCoBan() throws Exception {
+        khoiTao();
+        var xuLyTaiKhoan = dieuKhien.layDichVuTaiKhoan();
+        var xuLyKhachHang = dieuKhien.layDichVuKhachHang();
+        dieuKhien.khiDangNhapThanhCong(xuLyTaiKhoan.dangNhap("admin", "admin123"));
+        ghiNhatKy("Seed | products=" + xuLyThongKe.demSanPham() + " customers=" + xuLyThongKe.demKhachHang()
+                + " receipts=" + xuLyNhapHang.layDanhSachPhieuNhap().size() + " invoices="
+                + xuLyThongKe.demHoaDon() + " revenue=" + (long) xuLyThongKe.tinhTongDoanhThu());
+        kiemTra("TC02",
+                biTuChoi(DuplicateIdException.class, () -> xuLySanPham.themSanPham(taoSanPhamThu("DT01")))
+                        && xuLyThongKe.demSanPham() == 7,
+                "DT01; size=" + xuLyThongKe.demSanPham());
+        var sanPhamLoi = taoSanPhamThu("EMPTY");
+        sanPhamLoi.datTen("");
+        var sanPhamGiaAm = taoSanPhamThu("NEG");
+        sanPhamGiaAm.datGiaBan(-1);
+        kiemTra("TC10",
+                biTuChoi(ValidationException.class, () -> xuLySanPham.themSanPham(sanPhamLoi))
+                        && biTuChoi(ValidationException.class, () -> xuLySanPham.themSanPham(sanPhamGiaAm))
+                        && xuLyThongKe.demSanPham() == 7,
+                "empty name and negative price");
+        var sanPhamThu = taoSanPhamThu("TEST01");
+        sanPhamThu.datGiaBan(11000000);
+        xuLySanPham.themSanPham(sanPhamThu);
+        xuLySanPham.suaSanPham(taoSanPhamThu("TEST01"));
+        kiemTra("TC11",
+                xuLySanPham.timSanPham("test01").get(0).layGiaBan() == 10000000
+                        && xuLySanPham.timSanPham("Demo X").get(0).layMa().equals("TEST01"),
+                "11000000 -> 10000000, id/name");
+        kiemTra("TC12",
+                biTuChoi(ValidationException.class,
+                        () -> xuLyKhachHang.themKhachHang(new Customer("C1", "Demo", "123", "", ""))),
+                "phone 123");
+        xuLyKhachHang.themKhachHang(new Customer("C1", "Demo", "0900000000", "", ""));
+        xuLyKhachHang.suaKhachHang(new Customer("C1", "Changed", "0900000000", "", ""));
+        boolean daTimThay = xuLyKhachHang.timKhachHang("0900000000").get(0).layTen().equals("Changed");
+        xuLyKhachHang.xoaKhachHang("C1");
+        kiemTra("TC13", dieuKhien.laQuanLy() && daTimThay && xuLyKhachHang.timKhachHang("0900000000").isEmpty(),
+                "add, edit, phone search, delete as admin");
+        kiemTra("TC14",
+                biTuChoi(ValidationException.class,
+                        () -> xuLyNhapHang.lapPhieuNhap(taoPhieuNhapThu("BAD", 0, 10)))
+                        && biTuChoi(ValidationException.class,
+                                () -> xuLyNhapHang.lapPhieuNhap(taoPhieuNhapThu("BAD", 1, -1)))
+                        && layTonKho() == 5 && docTonKhoTuTep() == 5,
+                "qty 0 / negative cost, stock=" + docTonKhoTuTep());
+        int tonTruocNhap = layTonKho();
+        xuLyNhapHang.lapPhieuNhap(taoPhieuNhapThu("PN_TEST", 3, 7200000));
+        kiemTra("TC03",
+                tonTruocNhap == 5 && docTonKhoTuTep() == 8
+                        && xuLyNhapHang.timPhieuNhapTheoMa("PN_TEST").layTongTien() == 21600000
+                        && xuLySanPham.timSanPhamTheoMa("TEST01").layGiaVon() == 7200000,
+                "5 + 3 = " + docTonKhoTuTep() + ", import total="
+                        + (long) xuLyNhapHang.timPhieuNhapTheoMa("PN_TEST").layTongTien());
+        kiemTra("TC04",
+                biTuChoi(InsufficientStockException.class,
+                        () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("NOS", 9, 0)))
+                        && layTonKho() == 8 && docTonKhoTuTep() == 8,
+                "sell 9, stock=" + docTonKhoTuTep());
+        kiemTra("TC17",
+                biTuChoi(ValidationException.class, () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("EMPTY", 0, 0)))
+                        && biTuChoi(DuplicateIdException.class,
+                                () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("HD001", 1, 0)))
+                        && docTonKhoTuTep() == 8 && layTonKho() == 8,
+                "empty cart and duplicate id, stock=" + docTonKhoTuTep());
+        Invoice hoaDon = xuLyBanHang.lapHoaDon(taoHoaDonThu("HD_TEST", 2, 500000));
+        var noiDungTep = Files.readString(Path.of("data/invoices/HD_TEST.txt")).replaceAll("[.,]", "");
+        kiemTra("TC16",
+                docTonKhoTuTep() == 6 && hoaDon.layTienPhaiTra() == 19500000 && noiDungTep.contains("19500000")
+                        && noiDungTep.contains("500000") && noiDungTep.contains("Demo X")
+                        && noiDungTep.contains("HD_TEST"),
+                "8 - 2 = " + docTonKhoTuTep() + ", amount=" + (long) hoaDon.layTienPhaiTra() + ", TXT");
+    }
+
+    static void kiemTraSauKhiMoLai() throws Exception {
+        khoiTao();
+        dieuKhien.khiDangNhapThanhCong(dieuKhien.layDichVuTaiKhoan().dangNhap("admin", "admin123"));
+        kiemTra("3.3 restart",
+                layTonKho() == 6 && xuLyNhapHang.timPhieuNhapTheoMa("PN_TEST").layTongTien() == 21600000
+                        && xuLyBanHang.timHoaDonTheoMa("HD_TEST").layTienPhaiTra() == 19500000
+                        && xuLyThongKe.tinhTongDoanhThu() == 93470000 && xuLyThongKe.demHoaDon() == 3,
+                "stock=" + layTonKho() + " revenue=" + (long) xuLyThongKe.tinhTongDoanhThu()
+                        + " invoices=" + xuLyThongKe.demHoaDon());
+        kiemTra("Linked product", biTuChoi(ValidationException.class, () -> xuLySanPham.xoaSanPham("TEST01")),
+                "cannot delete referenced product");
+        var hoaDonLoi = taoHoaDonThu("NAN", 1, 0);
+        hoaDonLoi.datGiamGia(Double.NaN);
+        kiemTra("Bad sales",
+                biTuChoi(ValidationException.class,
+                        () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("HIGH", 1, 10000001)))
+                        && biTuChoi(ValidationException.class,
+                                () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("QTY", -1, 0)))
+                        && biTuChoi(ValidationException.class, () -> xuLyBanHang.lapHoaDon(hoaDonLoi))
+                        && docTonKhoTuTep() == 6,
+                "excessive discount, negative quantity, NaN discount");
+        var phieuNhap = taoPhieuNhapThu("PART", 3, 7200000);
+        phieuNhap.themChiTiet(new ImportDetail("DT02", "Test", 0, 2000000));
+        boolean daTuChoi = biTuChoi(ValidationException.class, () -> xuLyNhapHang.lapPhieuNhap(phieuNhap));
+        kiemTra("TC15",
+                daTuChoi && docTonKhoTuTep() == 6 && layTonKho() == 6
+                        && !new ImportReceiptRepository().tonTaiMa("PART"),
+                "rejected=" + daTuChoi + " receipt saved=" + new ImportReceiptRepository().tonTaiMa("PART")
+                        + " before=6 after=" + docTonKhoTuTep());
+        var hoaDon = taoHoaDonThu("DUP", 5, 0);
+        hoaDon.themChiTiet(new InvoiceDetail("TEST01", "Demo X", 5, 10000000));
+        int tonBanDau = layTonKho();
+        try {
+            xuLyBanHang.lapHoaDon(hoaDon);
+            ghiNhatKy("duplicate lines accepted");
+        } catch (AppException loi) {
+            ghiNhatKy("duplicate lines " + loi);
+        }
+        kiemTra("TC18a",
+                layTonKho() == tonBanDau && docTonKhoTuTep() == tonBanDau
+                        && !new InvoiceRepository().tonTaiMa("DUP"),
+                "5+5 before=" + tonBanDau + " after(memory)=" + layTonKho() + " disk=" + docTonKhoTuTep());
+        khoiTao();
+        var hoaDonGiamAm = taoHoaDonThu("NEG", 1, -500000);
+        boolean biTuChoi = biTuChoi(ValidationException.class, () -> xuLyBanHang.lapHoaDon(hoaDonGiamAm));
+        kiemTra("TC18b", biTuChoi && docTonKhoTuTep() == 6, "discount=-500000 rejected, stock unchanged");
+    }
+
+    static void thuLoiTep(String cheDo) throws Exception {
+        khoiTao();
+        xuLySanPham.themSanPham(taoSanPhamThu("TEST01"));
+        if (cheDo.equals("broken")) {
+            var tep = Path.of("data/products.dat");
+            Files.writeString(tep, "invalid-test");
+            boolean daBatLoi = biTuChoi(util.FileIOUtil.StorageException.class, Check::khoiTao);
+            kiemTra("TC06", daBatLoi && Files.readString(tep).equals("invalid-test"),
+                    "corrupt file left intact, error reported");
+            return;
+        }
+        Path thuMucHoaDon = Path.of("data/invoices/FAILTXT.txt");
+        Files.createDirectories(thuMucHoaDon);
+        boolean loiXuatTep = biTuChoi(
+                SalesService.ExportFailed.class, () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("FAILTXT", 1, 0)));
+        kiemTra("TC20-TXT",
+                loiXuatTep && !Files.isRegularFile(thuMucHoaDon) && docTonKhoTuTep() == 4
+                        && new InvoiceRepository().tonTaiMa("FAILTXT"),
+                "saved bill, export failure reported");
+        Files.move(thuMucHoaDon, thuMucHoaDon.resolveSibling("blocked"));
+        xuLyBanHang.xuatHoaDonTxt(xuLyBanHang.timHoaDonTheoMa("FAILTXT"));
+        kiemTra("TXT retry", Files.isRegularFile(thuMucHoaDon) && docTonKhoTuTep() == 4,
+                "re-export without stock changes");
+        var tep = Path.of("data/invoices.dat");
+        Files.move(tep, tep.resolveSibling("invoices-backup.dat"));
+        Files.createDirectory(tep);
+        boolean loiDuLieu = biTuChoi(util.FileIOUtil.StorageException.class,
+                () -> xuLyBanHang.lapHoaDon(taoHoaDonThu("FAILDAT", 1, 0)));
+        kiemTra("TC20-DAT",
+                loiDuLieu && !Files.isRegularFile(tep) && layTonKho() == 4 && docTonKhoTuTep() == 4
+                        && !Files.exists(Path.of("data/invoices/FAILDAT.txt"))
+                        && xuLyBanHang.layDanhSachHoaDon().size() == 3,
+                "DAT error, stock and invoice count unchanged");
+        Files.move(tep, tep.resolveSibling("blocked-dat"));
+        Files.move(tep.resolveSibling("invoices-backup.dat"), tep);
+        var tepSanPham = Path.of("data/products.dat");
+        Files.copy(tepSanPham, Path.of("data/products.dat.bak"), StandardCopyOption.REPLACE_EXISTING);
+        Files.writeString(tepSanPham, "interrupted");
+        Files.writeString(Path.of("data/.pending"), "+products.dat");
+        khoiTao();
+        kiemTra("Recovery", layTonKho() == 4 && docTonKhoTuTep() == 4,
+                "restored interrupted write from backup");
+    }
+
+    public static void main(String[] thamSo) throws Exception {
+        String cheDo = thamSo[0];
+        if (!Files.exists(Path.of("../.isolated-tech-check"))
+                || !Path.of("").toAbsolutePath().getFileName().toString().equals(cheDo))
+            throw new IllegalStateException("isolated directories only");
+        ghiNhatKy(cheDo + " " + LocalDateTime.now() + " " + System.getProperty("os.name") + " java "
+                + System.getProperty("java.version"));
+        switch (cheDo) {
+            case "data-copy":
+                khoiTao();
+                dieuKhien.khiDangNhapThanhCong(dieuKhien.layDichVuTaiKhoan().dangNhap("admin", "admin123"));
+                khoiTao();
+                dieuKhien.khiDangNhapThanhCong(dieuKhien.layDichVuTaiKhoan().dangNhap("admin", "admin123"));
+                kiemTra("Legacy", util.Passwords.daBam(dieuKhien.layNguoiDangNhap().layMatKhau()),
+                        "old account migrated and login verified");
+                ghiNhatKy("Provided copy | users=" + dieuKhien.layDichVuTaiKhoan().layDanhSachTaiKhoan().size()
+                        + " products=" + xuLyThongKe.demSanPham() + " customers=" + xuLyThongKe.demKhachHang()
+                        + " receipts=" + xuLyNhapHang.layDanhSachPhieuNhap().size() + " invoices="
+                        + xuLyThongKe.demHoaDon() + " revenue=" + (long) xuLyThongKe.tinhTongDoanhThu());
+                break;
+            case "flow":
+                if (thamSo.length == 1)
+                    kiemTraCoBan();
+                else
+                    kiemTraSauKhiMoLai();
+                break;
+            case "broken":
+            case "io":
+                thuLoiTep(cheDo);
+                break;
+            case "ui":
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                UIManager.put("Label.font", util.UIStyle.CHU_THUONG);
+                SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        UiCheck.kiemTraManHinh();
+                    } catch (Exception loi) {
+                        throw new RuntimeException(loi);
+                    } finally {
+                        for (Window cuaSo : Window.getWindows())
+                            cuaSo.dispose();
+                    }
+                });
+                break;
+        }
+    }
 }

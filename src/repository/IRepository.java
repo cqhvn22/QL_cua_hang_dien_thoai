@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IRepository<T, ID> {
-    List<T> findAll();
-    Optional<T> findById(ID id);
-    boolean existsById(ID id);
-    void save(T entity);
-    void update(T entity);
-    void deleteById(ID id);
+    List<T> layTatCa();
+    Optional<T> timTheoMa(ID ma);
+    boolean tonTaiMa(ID ma);
+    void luu(T banGhi);
+    void capNhat(T banGhi);
+    void xoaTheoMa(ID ma);
 }

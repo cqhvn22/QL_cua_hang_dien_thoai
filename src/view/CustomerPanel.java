@@ -15,309 +15,304 @@ import java.awt.*;
 import java.util.List;
 
 public class CustomerPanel extends JPanel {
-    private final AppController appController;
+    private final AppController dieuKhien;
 
-    private JTable tblCustomer;
-    private DefaultTableModel tableModel;
+    private JTable bangKhachHang;
+    private DefaultTableModel duLieuBang;
 
-    private JTextField txtSearch;
-    private JTextField txtId;
-    private JTextField txtName;
-    private JTextField txtPhone;
-    private JTextField txtEmail;
-    private JTextField txtAddress;
+    private JTextField oTimKiem;
+    private JTextField oMa;
+    private JTextField oTen;
+    private JTextField oSoDienThoai;
+    private JTextField oEmail;
+    private JTextField oDiaChi;
 
-    private JButton btnAdd;
-    private JButton btnUpdate;
-    private JButton btnDelete;
-    private JButton btnClear;
+    private JButton nutThem;
+    private JButton nutSua;
+    private JButton nutXoa;
+    private JButton nutLamMoi;
 
-    public CustomerPanel(AppController appController) {
-        this.appController = appController;
-        initComponents();
+    public CustomerPanel(AppController dieuKhien) {
+        this.dieuKhien = dieuKhien;
+        taoGiaoDien();
     }
 
-    private void initComponents() {
+    private void taoGiaoDien() {
         setLayout(new BorderLayout(12, 10));
-        setBackground(UIStyle.BG_MAIN);
+        setBackground(UIStyle.NEN_CHINH);
         setBorder(new EmptyBorder(15, 20, 15, 20));
 
-        // Top Toolbar
-        JPanel topToolbar = new JPanel(new BorderLayout(10, 10));
-        topToolbar.setOpaque(false);
+        JPanel thanhCongCu = new JPanel(new BorderLayout(10, 10));
+        thanhCongCu.setOpaque(false);
 
-        JLabel lblTitle = new JLabel("Khách hàng");
-        lblTitle.setFont(UIStyle.FONT_TITLE);
-        lblTitle.setForeground(UIStyle.TEXT_MAIN);
+        JLabel nhanTieuDe = new JLabel("Khách hàng");
+        nhanTieuDe.setFont(UIStyle.CHU_TIEU_DE);
+        nhanTieuDe.setForeground(UIStyle.MAU_CHU_CHINH);
 
-        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        searchPanel.setOpaque(false);
+        JPanel khungTimKiem = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        khungTimKiem.setOpaque(false);
 
-        txtSearch = UIStyle.createTextField();
-        txtSearch.setPreferredSize(new Dimension(172, 36));
-        txtSearch.setToolTipText("Tìm kiếm theo mã, tên hoặc số điện thoại...");
+        oTimKiem = UIStyle.taoONhap();
+        oTimKiem.setPreferredSize(new Dimension(172, 36));
+        oTimKiem.setToolTipText("Tìm kiếm theo mã, tên hoặc số điện thoại...");
 
-        JButton btnSearch = UIStyle.createSecondaryButton("Tìm kiếm");
-        btnSearch.addActionListener(e -> searchCustomers());
-        txtSearch.addActionListener(e -> searchCustomers());
+        JButton nutTimKiem = UIStyle.taoNutPhu("Tìm kiếm");
+        nutTimKiem.addActionListener(suKien -> timKhachHang());
+        oTimKiem.addActionListener(suKien -> timKhachHang());
 
-        JButton btnReload = UIStyle.createSecondaryButton("Tất cả");
-        btnReload.addActionListener(e -> {
-            txtSearch.setText("");
-            loadData();
+        JButton nutTaiLai = UIStyle.taoNutPhu("Tất cả");
+        nutTaiLai.addActionListener(suKien -> {
+            oTimKiem.setText("");
+            taiDuLieu();
         });
 
+        khungTimKiem.add(oTimKiem);
+        khungTimKiem.add(nutTimKiem);
+        khungTimKiem.add(nutTaiLai);
 
-        searchPanel.add(txtSearch);
-        searchPanel.add(btnSearch);
-        searchPanel.add(btnReload);
+        thanhCongCu.add(nhanTieuDe, BorderLayout.WEST);
+        thanhCongCu.add(khungTimKiem, BorderLayout.EAST);
+        add(Page.taoThanhCongCu(nhanTieuDe, khungTimKiem, 850), BorderLayout.NORTH);
 
-        topToolbar.add(lblTitle, BorderLayout.WEST);
-        topToolbar.add(searchPanel, BorderLayout.EAST);
-        add(Page.toolbar(lblTitle, searchPanel, 850), BorderLayout.NORTH);
-
-        // Center: Split between Form and Table
-        JPanel mainContent = new JPanel(null) {
+        JPanel noiDungChinh = new JPanel(null) {
             public void doLayout() {
-                int w = getWidth(), h = getHeight();
-                boolean stack = w < 810;
-                int form = stack ? 440 : Math.min(336,w / 3);
-                getComponent(0).setBounds(0,0,stack ? w : form, stack ? form : h);
-                getComponent(1).setBounds(stack ? 0 : form+12,stack ? form+12 : 0,
-                        stack ? w : w-form-12, stack ? h-form-12 : h);
+                int chieuRong = getWidth(), chieuCao = getHeight();
+                boolean xepDoc = chieuRong < 810;
+                int kichThuocMauNhap = xepDoc ? 440 : Math.min(336, chieuRong / 3);
+                getComponent(0).setBounds(
+                        0, 0, xepDoc ? chieuRong : kichThuocMauNhap, xepDoc ? kichThuocMauNhap : chieuCao);
+                getComponent(1).setBounds(xepDoc ? 0 : kichThuocMauNhap + 12,
+                        xepDoc ? kichThuocMauNhap + 12 : 0,
+                        xepDoc ? chieuRong : chieuRong - kichThuocMauNhap - 12,
+                        xepDoc ? chieuCao - kichThuocMauNhap - 12 : chieuCao);
             }
         };
-        mainContent.setOpaque(false);
+        noiDungChinh.setOpaque(false);
 
-        // Left Form
-        JPanel formCard = UIStyle.createCardPanel();
-        formCard.setLayout(new BoxLayout(formCard, BoxLayout.Y_AXIS));
-        formCard.setPreferredSize(new Dimension(310, 0));
+        JPanel khungBieuMau = UIStyle.taoKhung();
+        khungBieuMau.setLayout(new BoxLayout(khungBieuMau, BoxLayout.Y_AXIS));
+        khungBieuMau.setPreferredSize(new Dimension(310, 0));
 
-        JLabel lblFormTitle = new JLabel("Thông tin khách hàng");
-        lblFormTitle.setFont(UIStyle.FONT_SUBTITLE);
-        lblFormTitle.setForeground(UIStyle.PRIMARY);
-        lblFormTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel nhanBieuMau = new JLabel("Thông tin khách hàng");
+        nhanBieuMau.setFont(UIStyle.CHU_TIEU_DE_PHU);
+        nhanBieuMau.setForeground(UIStyle.MAU_CHINH);
+        nhanBieuMau.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        txtId = UIStyle.createTextField();
-        txtName = UIStyle.createTextField();
-        txtPhone = UIStyle.createTextField();
-        txtEmail = UIStyle.createTextField();
-        txtAddress = UIStyle.createTextField();
+        oMa = UIStyle.taoONhap();
+        oTen = UIStyle.taoONhap();
+        oSoDienThoai = UIStyle.taoONhap();
+        oEmail = UIStyle.taoONhap();
+        oDiaChi = UIStyle.taoONhap();
 
-        formCard.add(lblFormTitle);
-        formCard.add(Box.createVerticalStrut(15));
-        addFormField(formCard, "Mã khách hàng: *", txtId);
-        addFormField(formCard, "Họ và tên: *", txtName);
-        addFormField(formCard, "Số điện thoại: *", txtPhone);
-        addFormField(formCard, "Email liên hệ:", txtEmail);
-        addFormField(formCard, "Địa chỉ:", txtAddress);
-        formCard.add(Box.createVerticalStrut(15));
+        khungBieuMau.add(nhanBieuMau);
+        khungBieuMau.add(Box.createVerticalStrut(15));
+        themOThongTin(khungBieuMau, "Mã khách hàng: *", oMa);
+        themOThongTin(khungBieuMau, "Họ và tên: *", oTen);
+        themOThongTin(khungBieuMau, "Số điện thoại: *", oSoDienThoai);
+        themOThongTin(khungBieuMau, "Email liên hệ:", oEmail);
+        themOThongTin(khungBieuMau, "Địa chỉ:", oDiaChi);
+        khungBieuMau.add(Box.createVerticalStrut(15));
 
-        // Action Buttons in Form
-        JPanel btnGrid = new JPanel(new GridLayout(2, 2, 8, 8));
-        btnGrid.setOpaque(false);
-        btnGrid.setAlignmentX(LEFT_ALIGNMENT);
-        btnGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
+        JPanel luoiNut = new JPanel(new GridLayout(2, 2, 8, 8));
+        luoiNut.setOpaque(false);
+        luoiNut.setAlignmentX(LEFT_ALIGNMENT);
+        luoiNut.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
 
-        btnAdd = UIStyle.createPrimaryButton("+ Thêm mới");
-        btnUpdate = UIStyle.createSecondaryButton("Cập nhật");
-        btnDelete = UIStyle.createDangerButton("Xóa");
-        btnClear = UIStyle.createSecondaryButton("Làm mới");
+        nutThem = UIStyle.taoNutChinh("+ Thêm mới");
+        nutSua = UIStyle.taoNutPhu("Cập nhật");
+        nutXoa = UIStyle.taoNutCanhBao("Xóa");
+        nutLamMoi = UIStyle.taoNutPhu("Làm mới");
 
-        btnAdd.addActionListener(e -> addCustomer());
-        btnUpdate.addActionListener(e -> updateCustomer());
-        btnDelete.addActionListener(e -> deleteCustomer());
-        btnClear.addActionListener(e -> clearForm());
+        nutThem.addActionListener(suKien -> themKhachHang());
+        nutSua.addActionListener(suKien -> suaKhachHang());
+        nutXoa.addActionListener(suKien -> xoaKhachHang());
+        nutLamMoi.addActionListener(suKien -> xoaTrang());
 
-        btnGrid.add(btnAdd);
-        btnGrid.add(btnUpdate);
-        btnGrid.add(btnDelete);
-        btnGrid.add(btnClear);
+        luoiNut.add(nutThem);
+        luoiNut.add(nutSua);
+        luoiNut.add(nutXoa);
+        luoiNut.add(nutLamMoi);
 
-        formCard.add(btnGrid);
+        khungBieuMau.add(luoiNut);
 
+        noiDungChinh.add(khungBieuMau, BorderLayout.WEST);
 
-        mainContent.add(formCard, BorderLayout.WEST);
+        JPanel khungBang = UIStyle.taoKhung();
+        khungBang.setLayout(new BorderLayout(10, 10));
 
-        // Right Table
-        JPanel tableCard = UIStyle.createCardPanel();
-        tableCard.setLayout(new BorderLayout(10, 10));
-
-        String[] columns = {"Mã KH", "Họ và tên", "Số điện thoại", "Email", "Địa chỉ"};
-        tableModel = new DefaultTableModel(columns, 0) {
+        String[] soCotMacDinh = {"Mã KH", "Họ và tên", "Số điện thoại", "Email", "Địa chỉ"};
+        duLieuBang = new DefaultTableModel(soCotMacDinh, 0) {
             @Override
-            public boolean isCellEditable(int row, int column) {
+            public boolean isCellEditable(int dong, int chiSoCot) {
                 return false;
             }
         };
 
-        tblCustomer = new JTable(tableModel);
-        UIStyle.styleTable(tblCustomer);
-        tblCustomer.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                selectCustomerFromTable();
+        bangKhachHang = new JTable(duLieuBang);
+        UIStyle.dinhDangBang(bangKhachHang);
+        bangKhachHang.getSelectionModel().addListSelectionListener(suKien -> {
+            if (!suKien.getValueIsAdjusting()) {
+                chonKhachTrongBang();
             }
         });
 
-        tableCard.add(new JScrollPane(tblCustomer), BorderLayout.CENTER);
-        mainContent.add(tableCard, BorderLayout.CENTER);
+        khungBang.add(new JScrollPane(bangKhachHang), BorderLayout.CENTER);
+        noiDungChinh.add(khungBang, BorderLayout.CENTER);
 
-        add(mainContent, BorderLayout.CENTER);
+        add(noiDungChinh, BorderLayout.CENTER);
     }
 
-    private void addFormField(JPanel parent, String labelText, JComponent field) {
-        JLabel label = new JLabel(labelText);
-        label.setFont(UIStyle.FONT_BOLD);
-        label.setForeground(UIStyle.TEXT_MAIN);
-        label.setLabelFor(field);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+    private void themOThongTin(JPanel khungCha, String noiDungNhan, JComponent truong) {
+        JLabel nhan = new JLabel(noiDungNhan);
+        nhan.setFont(UIStyle.CHU_DAM);
+        nhan.setForeground(UIStyle.MAU_CHU_CHINH);
+        nhan.setLabelFor(truong);
+        nhan.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        truong.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        truong.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        parent.add(label);
-        parent.add(Box.createVerticalStrut(3));
-        parent.add(field);
-        parent.add(Box.createVerticalStrut(5));
+        khungCha.add(nhan);
+        khungCha.add(Box.createVerticalStrut(3));
+        khungCha.add(truong);
+        khungCha.add(Box.createVerticalStrut(5));
     }
 
-    public void loadData() {
-        updateRolePermissions();
-        clearForm();
-        txtSearch.setText("");
-        tableModel.setRowCount(0);
-        List<Customer> customers = appController.getCustomerService().getAllCustomers();
-        for (Customer c : customers) {
-            tableModel.addRow(new Object[]{
-                    c.getId(),
-                    c.getName(),
-                    c.getPhone(),
-                    c.getEmail() != null ? c.getEmail() : "",
-                    c.getAddress() != null ? c.getAddress() : ""
-            });
+    public void taiDuLieu() {
+        capNhatQuyen();
+        xoaTrang();
+        oTimKiem.setText("");
+        duLieuBang.setRowCount(0);
+        List<Customer> dsKhachHang = dieuKhien.layDichVuKhachHang().layDanhSachKhachHang();
+        for (Customer khachHang : dsKhachHang) {
+            duLieuBang.addRow(new Object[] {khachHang.layMa(), khachHang.layTen(), khachHang.laySoDienThoai(),
+                    khachHang.layEmail() != null ? khachHang.layEmail() : "",
+                    khachHang.layDiaChi() != null ? khachHang.layDiaChi() : ""});
         }
     }
 
-    public void updateRolePermissions() {
-        boolean isAdmin = appController.isAdmin();
-        btnDelete.setEnabled(isAdmin);
-        btnDelete.setToolTipText(isAdmin ? "Xóa khách hàng" : "Chỉ Quản lý mới có quyền xóa khách hàng");
+    public void capNhatQuyen() {
+        boolean laQuanLy = dieuKhien.laQuanLy();
+        nutXoa.setEnabled(laQuanLy);
+        nutXoa.setToolTipText(laQuanLy ? "Xóa khách hàng" : "Chỉ Quản lý mới có quyền xóa khách hàng");
     }
 
-    private void searchCustomers() {
-        String keyword = txtSearch.getText().trim();
-        tableModel.setRowCount(0);
-        List<Customer> customers = appController.getCustomerService().searchCustomers(keyword);
-        for (Customer c : customers) {
-            tableModel.addRow(new Object[]{
-                    c.getId(),
-                    c.getName(),
-                    c.getPhone(),
-                    c.getEmail() != null ? c.getEmail() : "",
-                    c.getAddress() != null ? c.getAddress() : ""
-            });
+    private void timKhachHang() {
+        String tuKhoa = oTimKiem.getText().trim();
+        duLieuBang.setRowCount(0);
+        List<Customer> dsKhachHang = dieuKhien.layDichVuKhachHang().timKhachHang(tuKhoa);
+        for (Customer khachHang : dsKhachHang) {
+            duLieuBang.addRow(new Object[] {khachHang.layMa(), khachHang.layTen(), khachHang.laySoDienThoai(),
+                    khachHang.layEmail() != null ? khachHang.layEmail() : "",
+                    khachHang.layDiaChi() != null ? khachHang.layDiaChi() : ""});
         }
     }
 
-    private void selectCustomerFromTable() {
-        int selectedRow = tblCustomer.getSelectedRow();
-        if (selectedRow >= 0) {
-            String id = (String) tableModel.getValueAt(selectedRow, 0);
+    private void chonKhachTrongBang() {
+        int dongDaChon = bangKhachHang.getSelectedRow();
+        if (dongDaChon >= 0) {
+            String ma = (String) duLieuBang.getValueAt(dongDaChon, 0);
             try {
-                Customer c = appController.getCustomerService().getCustomerById(id);
-                txtId.setText(c.getId());
-                txtId.setEnabled(false); // Lock ID
-                txtName.setText(c.getName());
-                txtPhone.setText(c.getPhone());
-                txtEmail.setText(c.getEmail() != null ? c.getEmail() : "");
-                txtAddress.setText(c.getAddress() != null ? c.getAddress() : "");
-            } catch (NotFoundException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+                Customer khachHang = dieuKhien.layDichVuKhachHang().timKhachTheoMa(ma);
+                oMa.setText(khachHang.layMa());
+                oMa.setEnabled(false); // Giữ nguyên mã khi sửa.
+                oTen.setText(khachHang.layTen());
+                oSoDienThoai.setText(khachHang.laySoDienThoai());
+                oEmail.setText(khachHang.layEmail() != null ? khachHang.layEmail() : "");
+                oDiaChi.setText(khachHang.layDiaChi() != null ? khachHang.layDiaChi() : "");
+            } catch (NotFoundException loi) {
+                JOptionPane.showMessageDialog(this, loi.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
-    private void addCustomer() {
+    private void themKhachHang() {
         try {
-            String id = txtId.getText().trim();
-            String name = txtName.getText().trim();
-            String phone = txtPhone.getText().trim();
-            String email = txtEmail.getText().trim();
-            String address = txtAddress.getText().trim();
+            String ma = oMa.getText().trim();
+            String ten = oTen.getText().trim();
+            String soDienThoai = oSoDienThoai.getText().trim();
+            String diaChiEmail = oEmail.getText().trim();
+            String diaChi = oDiaChi.getText().trim();
 
-            Customer customer = new Customer(id, name, phone, email, address);
-            appController.getCustomerService().addCustomer(customer);
+            Customer khachHang = new Customer(ma, ten, soDienThoai, diaChiEmail, diaChi);
+            dieuKhien.layDichVuKhachHang().themKhachHang(khachHang);
 
-            JOptionPane.showMessageDialog(this, "Thêm khách hàng thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
-            clearForm();
-            loadData();
-        } catch (ValidationException | DuplicateIdException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Lỗi: " + ex.getMessage(), "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(
+                    this, "Thêm khách hàng thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            xoaTrang();
+            taiDuLieu();
+        } catch (ValidationException | DuplicateIdException loi) {
+            JOptionPane.showMessageDialog(this, loi.getMessage(), "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+        } catch (Exception loi) {
+            JOptionPane.showMessageDialog(
+                    this, "Lỗi: " + loi.getMessage(), "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void updateCustomer() {
+    private void suaKhachHang() {
         try {
-            String id = txtId.getText().trim();
-            if (id.isEmpty()) {
+            String ma = oMa.getText().trim();
+            if (ma.isEmpty()) {
                 throw new ValidationException("Vui lòng chọn một khách hàng từ bảng để cập nhật!");
             }
-            String name = txtName.getText().trim();
-            String phone = txtPhone.getText().trim();
-            String email = txtEmail.getText().trim();
-            String address = txtAddress.getText().trim();
+            String ten = oTen.getText().trim();
+            String soDienThoai = oSoDienThoai.getText().trim();
+            String diaChiEmail = oEmail.getText().trim();
+            String diaChi = oDiaChi.getText().trim();
 
-            Customer customer = new Customer(id, name, phone, email, address);
-            appController.getCustomerService().updateCustomer(customer);
+            Customer khachHang = new Customer(ma, ten, soDienThoai, diaChiEmail, diaChi);
+            dieuKhien.layDichVuKhachHang().suaKhachHang(khachHang);
 
-            JOptionPane.showMessageDialog(this, "Cập nhật thông tin khách hàng thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
-            clearForm();
-            loadData();
-        } catch (ValidationException | NotFoundException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cập nhật", JOptionPane.WARNING_MESSAGE);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Lỗi: " + ex.getMessage(), "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Cập nhật thông tin khách hàng thành công!", "Thành công",
+                    JOptionPane.INFORMATION_MESSAGE);
+            xoaTrang();
+            taiDuLieu();
+        } catch (ValidationException | NotFoundException loi) {
+            JOptionPane.showMessageDialog(this, loi.getMessage(), "Lỗi cập nhật", JOptionPane.WARNING_MESSAGE);
+        } catch (Exception loi) {
+            JOptionPane.showMessageDialog(
+                    this, "Lỗi: " + loi.getMessage(), "Lỗi hệ thống", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void deleteCustomer() {
-        if (!appController.isAdmin()) {
-            JOptionPane.showMessageDialog(this, "Chỉ tài khoản Quản lý mới có quyền xóa khách hàng!", "Không có quyền", JOptionPane.WARNING_MESSAGE);
+    private void xoaKhachHang() {
+        if (!dieuKhien.laQuanLy()) {
+            JOptionPane.showMessageDialog(this, "Chỉ tài khoản Quản lý mới có quyền xóa khách hàng!",
+                    "Không có quyền", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        String id = txtId.getText().trim();
-        if (id.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Vui lòng chọn khách hàng cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
+        String ma = oMa.getText().trim();
+        if (ma.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this, "Vui lòng chọn khách hàng cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        int confirm = JOptionPane.showConfirmDialog(this,
-                "Bạn có chắc chắn muốn xóa khách hàng [" + id + " - " + txtName.getText() + "] không?",
+        int xacNhan = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc chắn muốn xóa khách hàng [" + ma + " - " + oTen.getText() + "] không?",
                 "Xác nhận xóa", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
 
-        if (confirm == JOptionPane.YES_OPTION) {
+        if (xacNhan == JOptionPane.YES_OPTION) {
             try {
-                appController.getCustomerService().deleteCustomer(id);
-                JOptionPane.showMessageDialog(this, "Đã xóa khách hàng thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
-                clearForm();
-                loadData();
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+                dieuKhien.layDichVuKhachHang().xoaKhachHang(ma);
+                JOptionPane.showMessageDialog(
+                        this, "Đã xóa khách hàng thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+                xoaTrang();
+                taiDuLieu();
+            } catch (Exception loi) {
+                JOptionPane.showMessageDialog(this, loi.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
-    private void clearForm() {
-        txtId.setText("");
-        txtId.setEnabled(true);
-        txtName.setText("");
-        txtPhone.setText("");
-        txtEmail.setText("");
-        txtAddress.setText("");
-        tblCustomer.clearSelection();
+    private void xoaTrang() {
+        oMa.setText("");
+        oMa.setEnabled(true);
+        oTen.setText("");
+        oSoDienThoai.setText("");
+        oEmail.setText("");
+        oDiaChi.setText("");
+        bangKhachHang.clearSelection();
     }
 }

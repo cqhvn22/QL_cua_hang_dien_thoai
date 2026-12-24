@@ -15,131 +15,141 @@ import util.ValidationUtil;
 import java.util.List;
 
 public class SalesService {
-    private final InvoiceRepository invoiceRepository;
-    private final ProductService productService;
+    private final InvoiceRepository khoHoaDon;
+    private final ProductService xuLySanPham;
 
-    public SalesService(InvoiceRepository invoiceRepository, ProductService productService) {
-        this.invoiceRepository = invoiceRepository;
-        this.productService = productService;
+    public SalesService(InvoiceRepository khoHoaDon, ProductService xuLySanPham) {
+        this.khoHoaDon = khoHoaDon;
+        this.xuLySanPham = xuLySanPham;
     }
 
-    public List<Invoice> getAllInvoices() {
-        return invoiceRepository.findAll();
+    public List<Invoice> layDanhSachHoaDon() {
+        return khoHoaDon.layTatCa();
     }
 
-    public Invoice getInvoiceById(String id) throws NotFoundException {
-        return invoiceRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn: " + id));
+    public Invoice timHoaDonTheoMa(String ma) throws NotFoundException {
+        return khoHoaDon.timTheoMa(ma).orElseThrow(
+                () -> new NotFoundException("Không tìm thấy hóa đơn: " + ma));
     }
 
-    public synchronized Invoice createInvoice(Invoice invoice)
+    public synchronized Invoice lapHoaDon(Invoice hoaDon)
             throws ValidationException, DuplicateIdException, InsufficientStockException, NotFoundException {
-        if (invoice == null) {
+        if (hoaDon == null) {
             throw new ValidationException("Thông tin hóa đơn không hợp lệ!");
         }
 
-        ValidationUtil.requireNonEmpty(invoice.getId(), "Mã hóa đơn");
-        ValidationUtil.requireNonEmpty(invoice.getCustomerName(), "Tên khách hàng");
+        ValidationUtil.kiemTraBatBuoc(hoaDon.layMa(), "Mã hóa đơn");
+        ValidationUtil.kiemTraBatBuoc(hoaDon.layTenKhachHang(), "Tên khách hàng");
 
-        if (invoice.getDetails() == null || invoice.getDetails().isEmpty()) {
+        if (hoaDon.layChiTiet() == null || hoaDon.layChiTiet().isEmpty()) {
             throw new ValidationException("Giỏ hàng đang trống! Vui lòng chọn ít nhất 1 sản phẩm.");
         }
 
-        if (invoiceRepository.existsById(invoice.getId())) {
-            throw new DuplicateIdException("Mã hóa đơn '" + invoice.getId() + "' đã tồn tại!");
+        if (khoHoaDon.tonTaiMa(hoaDon.layMa())) {
+            throw new DuplicateIdException("Mã hóa đơn '" + hoaDon.layMa() + "' đã tồn tại!");
         }
 
-        validateFileId(invoice.getId());
-        ValidationUtil.validatePhone(invoice.getCustomerPhone());
-        var changes = new java.util.LinkedHashMap<String, Product>();
-        for (InvoiceDetail detail : invoice.getDetails()) {
-            if (detail == null || detail.getQuantity() <= 0 || !ValidationUtil.validMoney(detail.getUnitPrice()))
+        kiemTraMaHoaDon(hoaDon.layMa());
+        ValidationUtil.kiemTraSoDienThoai(hoaDon.laySdtKhachHang());
+        var cacThayDoi = new java.util.LinkedHashMap<String, Product>();
+        for (InvoiceDetail chiTiet : hoaDon.layChiTiet()) {
+            if (chiTiet == null || chiTiet.laySoLuong() <= 0 || !ValidationUtil.tienHopLe(chiTiet.layDonGia()))
                 throw new ValidationException("Số lượng phải dương, đơn giá phải là số nguyên không âm.");
-            ValidationUtil.requireNonEmpty(detail.getProductId(), "Mã sản phẩm");
-            String key = detail.getProductId().trim().toUpperCase(java.util.Locale.ROOT);
-            Product product = changes.get(key);
-            if (product == null) {
-                product = productService.stockCopy(key);
-                changes.put(key, product);
+            ValidationUtil.kiemTraBatBuoc(chiTiet.layMaSanPham(), "Mã sản phẩm");
+            String khoa = chiTiet.layMaSanPham().trim().toUpperCase(java.util.Locale.ROOT);
+            Product sanPham = cacThayDoi.get(khoa);
+            if (sanPham == null) {
+                sanPham = xuLySanPham.saoChepTonKho(khoa);
+                cacThayDoi.put(khoa, sanPham);
             }
-            if (product.getPrice() != detail.getUnitPrice())
-                throw new ValidationException("Giá đã đổi. Vui lòng thêm lại " + product.getName() + " vào giỏ.");
-            if (product.getStockQuantity() < detail.getQuantity())
-                throw new InsufficientStockException("Không đủ hàng cho " + product.getName() + ". Kiểm tra lại giỏ.");
-            detail.setProductId(product.getId());
-            detail.setProductName(product.getName());
-            detail.setQuantity(detail.getQuantity());
-            product.setStockQuantity(product.getStockQuantity() - detail.getQuantity());
+            if (sanPham.layGiaBan() != chiTiet.layDonGia())
+                throw new ValidationException(
+                        "Giá đã đổi. Vui lòng thêm lại " + sanPham.layTen() + " vào giỏ.");
+            if (sanPham.laySoLuongTon() < chiTiet.laySoLuong())
+                throw new InsufficientStockException(
+                        "Không đủ hàng cho " + sanPham.layTen() + ". Kiểm tra lại giỏ.");
+            chiTiet.datMaSanPham(sanPham.layMa());
+            chiTiet.datTenSanPham(sanPham.layTen());
+            chiTiet.datSoLuong(chiTiet.laySoLuong());
+            sanPham.datSoLuongTon(sanPham.laySoLuongTon() - chiTiet.laySoLuong());
         }
-        invoice.calculateTotal();
-        if (!ValidationUtil.validMoney(invoice.getTotalAmount()) || !ValidationUtil.validMoney(invoice.getDiscount())
-                || invoice.getDiscount() > invoice.getTotalAmount())
+        hoaDon.tinhTongTien();
+        if (!ValidationUtil.tienHopLe(hoaDon.layTongTien()) || !ValidationUtil.tienHopLe(hoaDon.layGiamGia())
+                || hoaDon.layGiamGia() > hoaDon.layTongTien())
             throw new ValidationException("Giảm giá phải từ 0 đến tổng tiền hàng.");
-        FileIOUtil.commit(productService.prepareStock(changes.values()), invoiceRepository.prepare(List.of(invoice)));
-        try { exportInvoiceToTxt(invoice); }
-        catch (FileIOUtil.StorageException e) { throw new ExportFailed(invoice.getId(), e); }
-        return invoice;
+        FileIOUtil.luuDongBo(
+                xuLySanPham.chuanBiCapNhatKho(cacThayDoi.values()), khoHoaDon.chuanBiLuu(List.of(hoaDon)));
+        try {
+            xuatHoaDonTxt(hoaDon);
+        } catch (FileIOUtil.StorageException loi) {
+            throw new ExportFailed(hoaDon.layMa(), loi);
+        }
+        return hoaDon;
     }
 
     public static class ExportFailed extends RuntimeException {
-        public ExportFailed(String id, Throwable cause) {
-            super("Đã lưu hóa đơn " + id + " và trừ kho. Chưa xuất được TXT. Chọn Xuất lại TXT, không thanh toán lần nữa.", cause);
+        public ExportFailed(String ma, Throwable nguyenNhan) {
+            super("Đã lưu hóa đơn " + ma
+                            + " và trừ kho. Chưa xuất được TXT. Chọn Xuất lại TXT, không thanh toán lần nữa.",
+                    nguyenNhan);
         }
     }
 
-    private void validateFileId(String id) throws ValidationException {
-        if (id == null || !id.matches("[a-zA-Z0-9_-]{1,64}") ||
-                id.matches("(?i)CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]"))
+    private void kiemTraMaHoaDon(String ma) throws ValidationException {
+        if (ma == null || !ma.matches("[a-zA-Z0-9_-]{1,64}")
+                || ma.matches("(?i)CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]"))
             throw new ValidationException("Mã hóa đơn chỉ dùng chữ không dấu, số, gạch ngang hoặc gạch dưới.");
     }
 
-    public String exportInvoiceToTxt(Invoice invoice) throws ValidationException {
-        validateFileId(invoice.getId());
-        StringBuilder sb = new StringBuilder();
-        sb.append("=====================================================\n");
-        sb.append("             CỬA HÀNG ĐIỆN THOẠI TECHSTORE           \n");
-        sb.append("         Địa chỉ: 123 Đường Công Nghệ, TP. Hà Nội    \n");
-        sb.append("                 Hotline: 1900 6868                  \n");
-        sb.append("=====================================================\n");
-        sb.append("                  HÓA ĐƠN BÁN HÀNG                   \n");
-        sb.append("-----------------------------------------------------\n");
-        sb.append(String.format("Mã HĐ      : %s\n", invoice.getId()));
-        sb.append(String.format("Ngày lập   : %s\n", FormatUtil.formatDateTime(invoice.getInvoiceDate())));
-        sb.append(String.format("Khách hàng : %s\n", invoice.getCustomerName()));
-        sb.append(String.format("Số ĐT      : %s\n", invoice.getCustomerPhone() != null ? invoice.getCustomerPhone() : "---"));
-        sb.append(String.format("Thu ngân   : %s\n", invoice.getSellerUsername()));
-        sb.append("-----------------------------------------------------\n");
-        sb.append(String.format("%-4s %-20s %-5s %-12s %-12s\n", "STT", "Tên sản phẩm", "SL", "Đơn giá", "Thành tiền"));
-        sb.append("-----------------------------------------------------\n");
+    public String xuatHoaDonTxt(Invoice hoaDon) throws ValidationException {
+        kiemTraMaHoaDon(hoaDon.layMa());
+        StringBuilder noiDungHoaDon = new StringBuilder();
+        noiDungHoaDon.append("=====================================================\n");
+        noiDungHoaDon.append("             CỬA HÀNG ĐIỆN THOẠI TECHSTORE           \n");
+        noiDungHoaDon.append("         Địa chỉ: 123 Đường Công Nghệ, TP. Hà Nội    \n");
+        noiDungHoaDon.append("                 Hotline: 1900 6868                  \n");
+        noiDungHoaDon.append("=====================================================\n");
+        noiDungHoaDon.append("                  HÓA ĐƠN BÁN HÀNG                   \n");
+        noiDungHoaDon.append("-----------------------------------------------------\n");
+        noiDungHoaDon.append(String.format("Mã HĐ      : %s\n", hoaDon.layMa()));
+        noiDungHoaDon.append(
+                String.format("Ngày lập   : %s\n", FormatUtil.dinhDangNgayGio(hoaDon.layNgayLap())));
+        noiDungHoaDon.append(String.format("Khách hàng : %s\n", hoaDon.layTenKhachHang()));
+        noiDungHoaDon.append(String.format(
+                "Số ĐT      : %s\n", hoaDon.laySdtKhachHang() != null ? hoaDon.laySdtKhachHang() : "---"));
+        noiDungHoaDon.append(String.format("Thu ngân   : %s\n", hoaDon.layTenDangNhapThuNgan()));
+        noiDungHoaDon.append("-----------------------------------------------------\n");
+        noiDungHoaDon.append(String.format(
+                "%-4s %-20s %-5s %-12s %-12s\n", "STT", "Tên sản phẩm", "SL", "Đơn giá", "Thành tiền"));
+        noiDungHoaDon.append("-----------------------------------------------------\n");
 
-        int index = 1;
-        for (InvoiceDetail d : invoice.getDetails()) {
-            String pName = d.getProductName();
-            if (pName.length() > 18) {
-                pName = pName.substring(0, 15) + "...";
+        int viTri = 1;
+        for (InvoiceDetail dongHang : hoaDon.layChiTiet()) {
+            String tenHang = dongHang.layTenSanPham();
+            if (tenHang.length() > 18) {
+                tenHang = tenHang.substring(0, 15) + "...";
             }
-            sb.append(String.format("%-4d %-20s %-5d %-12s %-12s\n",
-                    index++,
-                    pName,
-                    d.getQuantity(),
-                    FormatUtil.formatCurrency(d.getUnitPrice()),
-                    FormatUtil.formatCurrency(d.getTotalAmount())
-            ));
+            noiDungHoaDon.append(String.format("%-4d %-20s %-5d %-12s %-12s\n", viTri++, tenHang,
+                    dongHang.laySoLuong(), FormatUtil.dinhDangTien(dongHang.layDonGia()),
+                    FormatUtil.dinhDangTien(dongHang.layThanhTien())));
         }
 
-        sb.append("-----------------------------------------------------\n");
-        sb.append(String.format("Tổng tiền hàng : %s\n", FormatUtil.formatCurrency(invoice.getTotalAmount())));
-        if (invoice.getDiscount() > 0) {
-            sb.append(String.format("Giảm giá       : %s\n", FormatUtil.formatCurrency(invoice.getDiscount())));
+        noiDungHoaDon.append("-----------------------------------------------------\n");
+        noiDungHoaDon.append(
+                String.format("Tổng tiền hàng : %s\n", FormatUtil.dinhDangTien(hoaDon.layTongTien())));
+        if (hoaDon.layGiamGia() > 0) {
+            noiDungHoaDon.append(
+                    String.format("Giảm giá       : %s\n", FormatUtil.dinhDangTien(hoaDon.layGiamGia())));
         }
-        sb.append(String.format("THANH TOÁN     : %s\n", FormatUtil.formatCurrency(invoice.getFinalAmount())));
-        sb.append("=====================================================\n");
-        sb.append("           CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!          \n");
-        sb.append("     Bảo hành chính hãng 12 tháng - 1 đổi 1 trong 30 ngày\n");
-        sb.append("=====================================================\n");
+        noiDungHoaDon.append(
+                String.format("THANH TOÁN     : %s\n", FormatUtil.dinhDangTien(hoaDon.layTienPhaiTra())));
+        noiDungHoaDon.append("=====================================================\n");
+        noiDungHoaDon.append("           CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!          \n");
+        noiDungHoaDon.append("     Bảo hành chính hãng 12 tháng - 1 đổi 1 trong 30 ngày\n");
+        noiDungHoaDon.append("=====================================================\n");
 
-        String filePath = "data/invoices/" + invoice.getId() + ".txt";
-        FileIOUtil.writeTextFile(filePath, sb.toString());
-        return filePath;
+        String duongDanTep = "data/invoices/" + hoaDon.layMa() + ".txt";
+        FileIOUtil.ghiTepVanBan(duongDanTep, noiDungHoaDon.toString());
+        return duongDanTep;
     }
 }

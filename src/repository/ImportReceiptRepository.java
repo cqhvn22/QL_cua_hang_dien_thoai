@@ -5,7 +5,6 @@ import java.util.*;
 
 public class ImportReceiptRepository extends FileRepository<ImportReceipt> {
     public ImportReceiptRepository() {
-        super("imports.dat", ImportReceipt.class, ImportReceipt::getId);
+        super("imports.dat", ImportReceipt.class, ImportReceipt::layMa);
     }
-
 }

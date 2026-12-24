@@ -58,17 +58,19 @@ Mã nguồn nằm trong src với các gói model, repository, service, controll
 
 ## Tra cứu mã nguồn khi thuyết trình
 
-Các số dòng dưới đây áp dụng cho mã nguồn trong gói này. Khi ôn phần mới, có thể đặt điểm dừng tại hàm xử lý trên giao diện, sau đó đi vào UserService để theo dõi kiểm tra quyền và ghi dữ liệu.
+Mở [bảng tra cứu](TRA_CUU.md) để tìm tên hàm, tên biến cũ và vị trí trong phiên bản tiếng Việt. Tên lớp, gói và đường dẫn dữ liệu giữ nguyên.
 
-| Tệp trong src | Hàm và dòng bắt đầu | Nội dung cần giải thích |
-|---|---|---|
-| view/MainLayout.java | `showContentCard()` (dòng 136), `updateSessionUser()` (dòng 168) | Chuyển trang và cập nhật menu theo quyền người đăng nhập. |
-| view/StaffPanel.java | `filter()` (dòng 176), `updateSelection()` (dòng 202) | Lọc danh sách, đếm chứng từ và bật hoặc tắt nút theo tài khoản đã chọn. |
-| view/StaffPanel.java | `editProfile()` (dòng 229), `confirmChange()` (dòng 238) | Mở hồ sơ và xác nhận thao tác khóa, mở khóa hoặc xóa. |
-| view/AccountForms.java | `edit()` (dòng 91), `reset()` (dòng 113), `change()` (dòng 121) | Nhập thông tin tài khoản, đặt lại mật khẩu hoặc đổi mật khẩu. |
-| service/UserService.java | `requireAdmin()` (dòng 59), `checkOther()` (dòng 71) | Kiểm tra quyền quản lý và bảo vệ tài khoản đặc biệt. |
-| service/UserService.java | `register()` (dòng 97), `getAllUsers()` (dòng 116), `updateProfile()` (dòng 122) | Tạo tài khoản, trả danh sách không chứa mật khẩu và cập nhật hồ sơ. |
-| service/UserService.java | `setLocked()` (dòng 138), `deleteUser()` (dòng 167) | Khóa hoặc mở khóa, kiểm tra chứng từ trước khi xóa. |
-| view/LoginPanel.java | `performLogin()` (dòng 134) | Đăng nhập và yêu cầu thay mật khẩu tạm. |
-| service/UserService.java | `authenticate()` (dòng 48), `resetPassword()` (dòng 145), `changePassword()` (dòng 151), `replacePassword()` (dòng 158) | Kiểm tra đăng nhập, phân biệt mật khẩu tạm với mật khẩu do người dùng tự đổi và lưu dạng băm. |
-| view/StatisticsPanel.java | `applyFilter()` (dòng 269), `showSelectedInvoiceDetails()` (dòng 331) | Lọc hóa đơn, cập nhật số liệu và hiển thị các dòng hàng của hóa đơn được chọn. |
+| Chức năng | Vị trí | Hàm | Nhiệm vụ |
+|---|---|---|---|
+| Đăng nhập | [LoginPanel.java · dòng 126](src/view/LoginPanel.java#L126) | `xuLyDangNhap()` | Nhận tài khoản, xử lý mật khẩu tạm và mở phiên. |
+| Phân quyền | [MainLayout.java · dòng 141](src/view/MainLayout.java#L141) | `chuyenTrang()` | Chọn trang và kiểm tra quyền truy cập. |
+| Nhân viên | [UserService.java · dòng 110](src/service/UserService.java#L110) | `taoTaiKhoan()` | Kiểm tra tên đăng nhập, băm mật khẩu tạm và lưu tài khoản. |
+| Sản phẩm | [ProductService.java · dòng 35](src/service/ProductService.java#L35) | `themSanPham()` | Kiểm tra thông tin và từ chối mã đã tồn tại. |
+| Khách hàng | [CustomerService.java · dòng 66](src/service/CustomerService.java#L66) | `timKhachHang()` | Tìm khách theo từ khóa. |
+| Nhập hàng | [ImportService.java · dòng 32](src/service/ImportService.java#L32) | `lapPhieuNhap()` | Kiểm tra phiếu, cộng tồn và ghi phiếu nhập. |
+| Giỏ hàng | [SalesPanel.java · dòng 341](src/view/SalesPanel.java#L341) | `themVaoGio()` | Kiểm tra số lượng, gộp sản phẩm cùng mã. |
+| Tổng tiền | [SalesPanel.java · dòng 457](src/view/SalesPanel.java#L457) | `tinhLaiTien()` | Trừ giảm giá và cập nhật nút thanh toán. |
+| Thanh toán | [SalesPanel.java · dòng 474](src/view/SalesPanel.java#L474) | `thanhToan()` | Tạo hóa đơn từ giỏ và gọi lớp nghiệp vụ. |
+| Ghi hóa đơn | [SalesService.java · dòng 35](src/service/SalesService.java#L35) | `lapHoaDon()` | Kiểm tra giá và tồn, lưu hóa đơn, trừ kho và xuất TXT. |
+| Thống kê | [StatisticsPanel.java · dòng 270](src/view/StatisticsPanel.java#L270) | `apDungBoLoc()` | Lọc hóa đơn theo thời gian, thu ngân và từ khóa. |
+| Lưu dữ liệu | [FileIOUtil.java · dòng 62](src/util/FileIOUtil.java#L62) | `luuDongBo()` | Ghi các tệp trong cùng một giao dịch. |
