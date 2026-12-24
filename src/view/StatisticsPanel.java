@@ -15,334 +15,336 @@ import java.time.LocalDate;
 import java.util.List;
 
 public class StatisticsPanel extends JPanel {
-    private final AppController dieuKhien;
+    private final AppController appController;
 
-    private final RevenueChart bieuDo = new RevenueChart();
-    private JComboBox<String> chonThoiGian;
-    private final JComboBox<String> chonThuNgan = UIStyle.taoDanhSachChon(new String[] {"Tất cả thu ngân"});
-    private final JTextField oTraCuu = new JTextField() {
-        @Override
-        protected void paintComponent(Graphics doHoa) {
-            super.paintComponent(doHoa);
+    private final RevenueChart chart = new RevenueChart();
+    private JComboBox<String> cbTimeFilter;
+    private final JComboBox<String> seller = UIStyle.createComboBox(new String[]{"Tất cả thu ngân"});
+    private final JTextField query = new JTextField() {
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
             if (getText().isEmpty() && !hasFocus()) {
-                doHoa.setColor(UIStyle.MAU_CHU_PHU);
-                String goiY = getWidth() < 328 ? "Tìm hóa đơn" : "Tìm mã hóa đơn, tên khách hoặc số điện thoại";
-                doHoa.drawString(
-                        goiY, getInsets().left, (getHeight() + doHoa.getFontMetrics().getAscent()) / 2 - 1);
+                g.setColor(UIStyle.TEXT_MUTED);
+                String hint = getWidth() < 328 ? "Tìm hóa đơn" : "Tìm mã hóa đơn, tên khách hoặc số điện thoại";
+                g.drawString(hint, getInsets().left, (getHeight() + g.getFontMetrics().getAscent()) / 2 - 1);
             }
         }
     };
-    private boolean dangTai;
-    private JLabel nhanDoanhThu;
-    private JLabel nhanSoHoaDon;
-    private JLabel nhanSoMayDaBan;
+    private boolean loading;
+    private JLabel lblFilteredRevenue;
+    private JLabel lblFilteredOrders;
+    private JLabel lblFilteredItemsSold;
 
-    private JTable bangHoaDon;
-    private DefaultTableModel duLieuHoaDon;
+    private JTable tblInvoices;
+    private DefaultTableModel invoiceTableModel;
 
-    private JTable bangChiTietHoaDon;
-    private DefaultTableModel duLieuChiTiet;
+    private JTable tblInvoiceDetails;
+    private DefaultTableModel detailTableModel;
 
-    private JTable bangBanChay;
-    private DefaultTableModel duLieuBanChay;
+    private JTable tblTopProducts;
+    private DefaultTableModel topProductsTableModel;
 
-    public StatisticsPanel(AppController dieuKhien) {
-        this.dieuKhien = dieuKhien;
-        taoGiaoDien();
+    public StatisticsPanel(AppController appController) {
+        this.appController = appController;
+        initComponents();
     }
 
-    private void taoGiaoDien() {
+    private void initComponents() {
         setLayout(new BorderLayout(15, 15));
-        setBackground(UIStyle.NEN_CHINH);
+        setBackground(UIStyle.BG_MAIN);
         setBorder(new EmptyBorder(15, 20, 15, 20));
 
-        JPanel tieuDeTren = new JPanel(new BorderLayout(10, 10));
-        tieuDeTren.setOpaque(false);
+        // Top Header + Filter
+        JPanel topHeader = new JPanel(new BorderLayout(10, 10));
+        topHeader.setOpaque(false);
 
-        JLabel nhanTieuDe = new JLabel("Thống kê");
-        nhanTieuDe.setFont(UIStyle.CHU_TIEU_DE);
-        nhanTieuDe.setForeground(UIStyle.MAU_CHU_CHINH);
+        JLabel lblTitle = new JLabel("Thống kê");
+        lblTitle.setFont(UIStyle.FONT_TITLE);
+        lblTitle.setForeground(UIStyle.TEXT_MAIN);
 
-        JPanel khungLoc = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        khungLoc.setOpaque(false);
+        JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        filterPanel.setOpaque(false);
 
-        chonThoiGian = UIStyle.taoDanhSachChon(
-                new String[] {"Toàn bộ thời gian", "Hôm nay", "7 ngày gần nhất", "Tháng này"});
-        chonThoiGian.setPreferredSize(new Dimension(180, 36));
-        chonThoiGian.addActionListener(suKien -> apDungBoLoc());
+        cbTimeFilter = UIStyle.createComboBox(new String[]{
+                "Toàn bộ thời gian",
+                "Hôm nay",
+                "7 ngày gần nhất",
+                "Tháng này"
+        });
+        cbTimeFilter.setPreferredSize(new Dimension(180, 36));
+        cbTimeFilter.addActionListener(e -> applyFilter());
 
-        JButton nutTaiLai = UIStyle.taoNutPhu("Làm mới");
-        nutTaiLai.addActionListener(suKien -> apDungBoLoc());
+        JButton btnReload = UIStyle.createSecondaryButton("Làm mới");
+        btnReload.addActionListener(e -> applyFilter());
 
-        khungLoc.add(new JLabel("Thời gian"));
-        khungLoc.add(chonThoiGian);
-        khungLoc.add(nutTaiLai);
+        filterPanel.add(new JLabel("Thời gian"));
+        filterPanel.add(cbTimeFilter);
+        filterPanel.add(btnReload);
 
-        tieuDeTren.add(nhanTieuDe, BorderLayout.WEST);
-        tieuDeTren.add(khungLoc, BorderLayout.EAST);
-        JPanel cacBoLoc = new JPanel(new BorderLayout(0, 8));
-        cacBoLoc.setOpaque(false);
-        cacBoLoc.add(Page.taoThanhCongCu(nhanTieuDe, khungLoc, 680), BorderLayout.NORTH);
-        JPanel khungTraCuu = new JPanel(new BorderLayout(8, 0));
-        khungTraCuu.setOpaque(false);
-        chonThuNgan.setPreferredSize(new Dimension(155, 34));
-        chonThuNgan.addActionListener(suKien -> apDungBoLoc());
-        oTraCuu.setFont(UIStyle.CHU_THUONG);
-        oTraCuu.setBorder(UIStyle.taoONhap().getBorder());
-        oTraCuu.setToolTipText("Tìm theo mã hóa đơn, tên khách hàng hoặc số điện thoại");
-        oTraCuu.getDocument().addDocumentListener(new TextChange(this::apDungBoLoc));
-        JButton nutBoLoc = UIStyle.taoNutPhu("Bỏ lọc");
-        nutBoLoc.addActionListener(suKien -> locTheoThuNgan(null));
-        khungTraCuu.add(chonThuNgan, BorderLayout.WEST);
-        khungTraCuu.add(oTraCuu);
-        khungTraCuu.add(nutBoLoc, BorderLayout.EAST);
-        cacBoLoc.add(khungTraCuu);
-        add(cacBoLoc, BorderLayout.NORTH);
+        topHeader.add(lblTitle, BorderLayout.WEST);
+        topHeader.add(filterPanel, BorderLayout.EAST);
+        JPanel filters = new JPanel(new BorderLayout(0, 8));
+        filters.setOpaque(false);
+        filters.add(Page.toolbar(lblTitle, filterPanel, 680), BorderLayout.NORTH);
+        JPanel lookup = new JPanel(new BorderLayout(8, 0));
+        lookup.setOpaque(false);
+        seller.setPreferredSize(new Dimension(155, 34));
+        seller.addActionListener(e -> applyFilter());
+        query.setFont(UIStyle.FONT_REGULAR);
+        query.setBorder(UIStyle.createTextField().getBorder());
+        query.setToolTipText("Tìm theo mã hóa đơn, tên khách hàng hoặc số điện thoại");
+        query.getDocument().addDocumentListener(new TextChange(this::applyFilter));
+        JButton clear = UIStyle.createSecondaryButton("Bỏ lọc");
+        clear.addActionListener(e -> showSeller(null));
+        lookup.add(seller, BorderLayout.WEST);
+        lookup.add(query);
+        lookup.add(clear, BorderLayout.EAST);
+        filters.add(lookup);
+        add(filters, BorderLayout.NORTH);
 
-        JPanel khungGiua = new JPanel(new BorderLayout(15, 15));
-        khungGiua.setOpaque(false);
+        // Center Content
+        JPanel centerPanel = new JPanel(new BorderLayout(15, 15));
+        centerPanel.setOpaque(false);
 
-        JPanel khungChiSo = Page.taoLuoi(590, 3, 1, 8);
-        khungChiSo.setOpaque(false);
-        khungChiSo.setPreferredSize(new Dimension(0, 90));
+        // Metric Summary Cards
+        JPanel metricsPanel = Page.grid(590,3,1,8);
+        metricsPanel.setOpaque(false);
+        metricsPanel.setPreferredSize(new Dimension(0, 90));
 
-        nhanDoanhThu = new JLabel("0 đ");
-        nhanDoanhThu.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        nhanDoanhThu.setForeground(UIStyle.MAU_CHINH);
+        lblFilteredRevenue = new JLabel("0 đ");
+        lblFilteredRevenue.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblFilteredRevenue.setForeground(UIStyle.PRIMARY);
 
-        nhanSoHoaDon = new JLabel("0");
-        nhanSoHoaDon.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        nhanSoHoaDon.setForeground(UIStyle.MAU_THANH_CONG);
+        lblFilteredOrders = new JLabel("0");
+        lblFilteredOrders.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblFilteredOrders.setForeground(UIStyle.SUCCESS);
 
-        nhanSoMayDaBan = new JLabel("0 chiếc");
-        nhanSoMayDaBan.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        nhanSoMayDaBan.setForeground(UIStyle.MAU_THONG_TIN);
+        lblFilteredItemsSold = new JLabel("0 chiếc");
+        lblFilteredItemsSold.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblFilteredItemsSold.setForeground(UIStyle.INFO);
 
-        khungChiSo.add(taoTheChiSo("DOANH THU", nhanDoanhThu));
-        khungChiSo.add(taoTheChiSo("HÓA ĐƠN", nhanSoHoaDon));
-        khungChiSo.add(taoTheChiSo("MÁY ĐÃ BÁN", nhanSoMayDaBan));
+        metricsPanel.add(createMetricCard("DOANH THU", lblFilteredRevenue));
+        metricsPanel.add(createMetricCard("HÓA ĐƠN", lblFilteredOrders));
+        metricsPanel.add(createMetricCard("MÁY ĐÃ BÁN", lblFilteredItemsSold));
 
-        JPanel tongKet = new JPanel(new BorderLayout(0, 10)) {
+        JPanel summary = new JPanel(new BorderLayout(0,10)) {
             public Dimension getPreferredSize() {
-                return new Dimension(0, getParent().getParent().getWidth() < 630 ? 382 : 237);
+                return new Dimension(0,getParent().getParent().getWidth()<630 ? 382 : 237);
             }
         };
-        tongKet.setOpaque(false);
-        tongKet.add(khungChiSo);
-        tongKet.add(bieuDo, BorderLayout.SOUTH);
-        khungGiua.add(tongKet, BorderLayout.NORTH);
+        summary.setOpaque(false);
+        summary.add(metricsPanel);
+        summary.add(chart, BorderLayout.SOUTH);
+        centerPanel.add(summary, BorderLayout.NORTH);
 
-        JPanel luoiBang = Page.taoLuoi(840, 2, 1, 12);
-        luoiBang.setOpaque(false);
+        // Tables Split (Left: Invoices & Details, Right: Top Products)
+        JPanel tablesGrid = Page.grid(840,2,1,12);
+        tablesGrid.setOpaque(false);
 
-        JPanel cotTrai = new JPanel(new GridLayout(2, 1, 0, 10));
-        cotTrai.setOpaque(false);
+        // Left Container: Invoices and their items
+        JPanel leftContainer = new JPanel(new GridLayout(2, 1, 0, 10));
+        leftContainer.setOpaque(false);
 
-        JPanel theHoaDon = UIStyle.taoKhung();
-        theHoaDon.setLayout(new BorderLayout(8, 8));
-        JLabel nhanHoaDon = new JLabel("Hóa đơn trong kỳ");
-        nhanHoaDon.setFont(UIStyle.CHU_TIEU_DE_PHU);
-        nhanHoaDon.setForeground(UIStyle.MAU_CHU_CHINH);
-        JButton nutXuat = UIStyle.taoNutPhu("Xuất lại TXT");
-        nutXuat.addActionListener(suKien -> {
-            int dong = bangHoaDon.getSelectedRow();
-            if (dong < 0) {
-                JOptionPane.showMessageDialog(this, "Chọn hóa đơn cần xuất.");
-                return;
-            }
+        // Invoice list
+        JPanel invCard = UIStyle.createCardPanel();
+        invCard.setLayout(new BorderLayout(8, 8));
+        JLabel lblInvTitle = new JLabel("Hóa đơn trong kỳ");
+        lblInvTitle.setFont(UIStyle.FONT_SUBTITLE);
+        lblInvTitle.setForeground(UIStyle.TEXT_MAIN);
+        JButton export = UIStyle.createSecondaryButton("Xuất lại TXT");
+        export.addActionListener(e -> {
+            int row = tblInvoices.getSelectedRow();
+            if (row < 0) { JOptionPane.showMessageDialog(this, "Chọn hóa đơn cần xuất."); return; }
             try {
-                Invoice hoaDon =
-                        dieuKhien.layDichVuBanHang().timHoaDonTheoMa((String) duLieuHoaDon.getValueAt(dong, 0));
-                String duongDan = dieuKhien.layDichVuBanHang().xuatHoaDonTxt(hoaDon);
-                JOptionPane.showMessageDialog(this, "Đã xuất " + duongDan);
-            } catch (Exception loi) {
-                JOptionPane.showMessageDialog(
-                        this, loi.getMessage(), "Không xuất được hóa đơn", JOptionPane.ERROR_MESSAGE);
+                Invoice inv = appController.getSalesService().getInvoiceById((String)invoiceTableModel.getValueAt(row,0));
+                String path = appController.getSalesService().exportInvoiceToTxt(inv);
+                JOptionPane.showMessageDialog(this, "Đã xuất " + path);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Không xuất được hóa đơn", JOptionPane.ERROR_MESSAGE);
             }
         });
-        theHoaDon.add(Page.taoThanhCongCu(nhanHoaDon, nutXuat, 0), BorderLayout.NORTH);
+        invCard.add(Page.toolbar(lblInvTitle, export, 0), BorderLayout.NORTH);
 
-        String[] cotHoaDon = {"Mã HĐ", "Ngày lập", "Khách hàng", "Thu ngân", "Thanh toán"};
-        duLieuHoaDon = new DefaultTableModel(cotHoaDon, 0) {
+        String[] invCols = {"Mã HĐ", "Ngày lập", "Khách hàng", "Thu ngân", "Thanh toán"};
+        invoiceTableModel = new DefaultTableModel(invCols, 0) {
             @Override
-            public boolean isCellEditable(int dong, int cot) {
+            public boolean isCellEditable(int r, int c) {
                 return false;
             }
         };
-        bangHoaDon = new JTable(duLieuHoaDon);
-        UIStyle.dinhDangBang(bangHoaDon);
-        bangHoaDon.getSelectionModel().addListSelectionListener(suKien -> {
-            if (!suKien.getValueIsAdjusting()) {
-                hienChiTietHoaDon();
+        tblInvoices = new JTable(invoiceTableModel);
+        UIStyle.styleTable(tblInvoices);
+        tblInvoices.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                showSelectedInvoiceDetails();
             }
         });
-        theHoaDon.add(new JScrollPane(bangHoaDon), BorderLayout.CENTER);
-        cotTrai.add(theHoaDon);
+        invCard.add(new JScrollPane(tblInvoices), BorderLayout.CENTER);
+        leftContainer.add(invCard);
 
-        JPanel theChiTiet = UIStyle.taoKhung();
-        theChiTiet.setLayout(new BorderLayout(8, 8));
-        JLabel nhanChiTiet = new JLabel("Chi tiết hóa đơn");
-        nhanChiTiet.setFont(UIStyle.CHU_TIEU_DE_PHU);
-        nhanChiTiet.setForeground(UIStyle.MAU_CHINH);
-        theChiTiet.add(nhanChiTiet, BorderLayout.NORTH);
+        // Selected Invoice Details
+        JPanel detailCard = UIStyle.createCardPanel();
+        detailCard.setLayout(new BorderLayout(8, 8));
+        JLabel lblDetTitle = new JLabel("Chi tiết hóa đơn");
+        lblDetTitle.setFont(UIStyle.FONT_SUBTITLE);
+        lblDetTitle.setForeground(UIStyle.PRIMARY);
+        detailCard.add(lblDetTitle, BorderLayout.NORTH);
 
-        String[] cotChiTiet = {"Mã SP", "Tên điện thoại", "Đơn giá", "SL", "Thành tiền"};
-        duLieuChiTiet = new DefaultTableModel(cotChiTiet, 0) {
+        String[] detCols = {"Mã SP", "Tên điện thoại", "Đơn giá", "SL", "Thành tiền"};
+        detailTableModel = new DefaultTableModel(detCols, 0) {
             @Override
-            public boolean isCellEditable(int dong, int cot) {
+            public boolean isCellEditable(int r, int c) {
                 return false;
             }
         };
-        bangChiTietHoaDon = new JTable(duLieuChiTiet);
-        UIStyle.dinhDangBang(bangChiTietHoaDon);
-        theChiTiet.add(new JScrollPane(bangChiTietHoaDon), BorderLayout.CENTER);
-        cotTrai.add(theChiTiet);
+        tblInvoiceDetails = new JTable(detailTableModel);
+        UIStyle.styleTable(tblInvoiceDetails);
+        detailCard.add(new JScrollPane(tblInvoiceDetails), BorderLayout.CENTER);
+        leftContainer.add(detailCard);
 
-        JPanel khungPhai = UIStyle.taoKhung();
-        khungPhai.setLayout(new BorderLayout(8, 8));
-        JLabel tieuDeBanChay = new JLabel("Bán chạy trong kỳ · Trước giảm giá");
-        tieuDeBanChay.setFont(UIStyle.CHU_TIEU_DE_PHU);
-        tieuDeBanChay.setForeground(UIStyle.MAU_CHU_CHINH);
-        khungPhai.add(tieuDeBanChay, BorderLayout.NORTH);
+        // Right Container: Top Selling
+        JPanel rightCard = UIStyle.createCardPanel();
+        rightCard.setLayout(new BorderLayout(8, 8));
+        JLabel lblTopTitle = new JLabel("Bán chạy trong kỳ · Trước giảm giá");
+        lblTopTitle.setFont(UIStyle.FONT_SUBTITLE);
+        lblTopTitle.setForeground(UIStyle.TEXT_MAIN);
+        rightCard.add(lblTopTitle, BorderLayout.NORTH);
 
-        String[] cotBanChay = {"Mã SP", "Tên điện thoại", "Đã bán", "Tiền hàng"};
-        duLieuBanChay = new DefaultTableModel(cotBanChay, 0) {
+        String[] topCols = {"Mã SP", "Tên điện thoại", "Đã bán", "Tiền hàng"};
+        topProductsTableModel = new DefaultTableModel(topCols, 0) {
             @Override
-            public boolean isCellEditable(int dong, int cot) {
+            public boolean isCellEditable(int r, int c) {
                 return false;
             }
         };
-        bangBanChay = new JTable(duLieuBanChay);
-        UIStyle.dinhDangBang(bangBanChay);
-        khungPhai.add(new JScrollPane(bangBanChay), BorderLayout.CENTER);
+        tblTopProducts = new JTable(topProductsTableModel);
+        UIStyle.styleTable(tblTopProducts);
+        rightCard.add(new JScrollPane(tblTopProducts), BorderLayout.CENTER);
 
-        luoiBang.add(cotTrai);
-        luoiBang.add(khungPhai);
+        tablesGrid.add(leftContainer);
+        tablesGrid.add(rightCard);
 
-        khungGiua.add(luoiBang, BorderLayout.CENTER);
-        add(khungGiua, BorderLayout.CENTER);
+        centerPanel.add(tablesGrid, BorderLayout.CENTER);
+        add(centerPanel, BorderLayout.CENTER);
     }
 
-    private JPanel taoTheChiSo(String tieuDe, JLabel nhanGiaTri) {
-        JPanel the = UIStyle.taoKhung();
-        the.setLayout(new BorderLayout(5, 5));
-        JLabel nhan = new JLabel(tieuDe);
-        nhan.setFont(UIStyle.CHU_DAM);
-        nhan.setForeground(UIStyle.MAU_CHU_PHU);
-        the.add(nhan, BorderLayout.NORTH);
-        the.add(nhanGiaTri, BorderLayout.CENTER);
-        return the;
+    private JPanel createMetricCard(String title, JLabel valueLabel) {
+        JPanel card = UIStyle.createCardPanel();
+        card.setLayout(new BorderLayout(5, 5));
+        JLabel lbl = new JLabel(title);
+        lbl.setFont(UIStyle.FONT_BOLD);
+        lbl.setForeground(UIStyle.TEXT_MUTED);
+        card.add(lbl, BorderLayout.NORTH);
+        card.add(valueLabel, BorderLayout.CENTER);
+        return card;
     }
 
-    public void taiDuLieu() {
-        if (!dieuKhien.laQuanLy())
-            return;
-        String truocDo = chonThuNgan.getSelectedIndex() > 0 ? (String) chonThuNgan.getSelectedItem() : null;
-        var dsTen = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
-        dieuKhien.layDichVuTaiKhoan().layDanhSachTaiKhoan().forEach(hoSo -> dsTen.add(hoSo.tenDangNhap()));
-        for (Invoice hoaDon : dieuKhien.layDichVuBanHang().layDanhSachHoaDon())
-            if (hoaDon.layTenDangNhapThuNgan() != null)
-                dsTen.add(hoaDon.layTenDangNhapThuNgan());
-        dangTai = true;
-        chonThuNgan.removeAllItems();
-        chonThuNgan.addItem("Tất cả thu ngân");
-        dsTen.forEach(chonThuNgan::addItem);
-        if (truocDo != null && dsTen.contains(truocDo))
-            chonThuNgan.setSelectedItem(truocDo);
-        dangTai = false;
-        apDungBoLoc();
+    public void loadData() {
+        if (!appController.isAdmin()) return;
+        String previous = seller.getSelectedIndex() > 0 ? (String) seller.getSelectedItem() : null;
+        var names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        appController.getUserService().getAllUsers().forEach(p -> names.add(p.username()));
+        for (Invoice i : appController.getSalesService().getAllInvoices())
+            if (i.getSellerUsername() != null) names.add(i.getSellerUsername());
+        loading = true;
+        seller.removeAllItems();
+        seller.addItem("Tất cả thu ngân");
+        names.forEach(seller::addItem);
+        if (previous != null && names.contains(previous)) seller.setSelectedItem(previous);
+        loading = false;
+        applyFilter();
     }
 
-    void locTheoThuNgan(String tenDangNhap) {
-        if (!dieuKhien.laQuanLy())
-            return;
-        dangTai = true;
-        oTraCuu.setText("");
-        chonThoiGian.setSelectedIndex(0);
-        if (tenDangNhap == null)
-            chonThuNgan.setSelectedIndex(0);
-        else
-            chonThuNgan.setSelectedItem(tenDangNhap);
-        dangTai = false;
-        apDungBoLoc();
+    void showSeller(String username) {
+        if (!appController.isAdmin()) return;
+        loading = true;
+        query.setText("");
+        cbTimeFilter.setSelectedIndex(0);
+        if (username == null) seller.setSelectedIndex(0);
+        else seller.setSelectedItem(username);
+        loading = false;
+        applyFilter();
     }
 
-    private void apDungBoLoc() {
-        if (dangTai || !dieuKhien.laQuanLy())
-            return;
-        int viTriLoc = chonThoiGian.getSelectedIndex();
-        LocalDate tuNgay = null;
-        LocalDate denNgay = LocalDate.now();
+    private void applyFilter() {
+        if (loading || !appController.isAdmin()) return;
+        int filterIndex = cbTimeFilter.getSelectedIndex();
+        LocalDate fromDate = null;
+        LocalDate toDate = LocalDate.now();
 
-        if (viTriLoc == 1) { // Hôm nay
-            tuNgay = LocalDate.now();
-        } else if (viTriLoc == 2) { // 7 ngày qua
-            tuNgay = LocalDate.now().minusDays(6);
-        } else if (viTriLoc == 3) { // Tháng này
-            tuNgay = LocalDate.now().withDayOfMonth(1);
+        if (filterIndex == 1) { // Hôm nay
+            fromDate = LocalDate.now();
+        } else if (filterIndex == 2) { // 7 ngày qua
+            fromDate = LocalDate.now().minusDays(6);
+        } else if (filterIndex == 3) { // Tháng này
+            fromDate = LocalDate.now().withDayOfMonth(1);
         }
 
-        List<Invoice> dsHoaDon = dieuKhien.layDichVuThongKe().layHoaDonTheoNgay(tuNgay, denNgay);
+        List<Invoice> invoices = appController.getStatisticsService().getInvoicesBetween(fromDate, toDate);
 
-        String tenThuNgan = chonThuNgan.getSelectedIndex() > 0 ? (String) chonThuNgan.getSelectedItem() : null;
-        String tuKhoa = oTraCuu.getText().strip().toLowerCase(java.util.Locale.ROOT);
-        dsHoaDon = dsHoaDon.stream()
-                           .filter(hoaDon
-                                   -> tenThuNgan == null
-                                           || tenThuNgan.equalsIgnoreCase(hoaDon.layTenDangNhapThuNgan()))
-                           .filter(hoaDon
-                                   -> tuKhoa.isEmpty()
-                                           || (hoaDon.layMa() + " " + hoaDon.layTenKhachHang() + " "
-                                                   + java.util.Objects.toString(hoaDon.laySdtKhachHang(), ""))
-                                                   .toLowerCase(java.util.Locale.ROOT)
-                                                   .contains(tuKhoa))
-                           .toList();
-        bieuDo.hienDoanhThu(dsHoaDon);
+        String name = seller.getSelectedIndex() > 0 ? (String) seller.getSelectedItem() : null;
+        String keyword = query.getText().strip().toLowerCase(java.util.Locale.ROOT);
+        invoices = invoices.stream().filter(i -> name == null || name.equalsIgnoreCase(i.getSellerUsername()))
+                .filter(i -> keyword.isEmpty() || (i.getId() + " " + i.getCustomerName() + " " +
+                        java.util.Objects.toString(i.getCustomerPhone(), "")).toLowerCase(java.util.Locale.ROOT)
+                        .contains(keyword)).toList();
+        chart.showInvoices(invoices);
+        // Calculate metrics
+        double totalRev = 0;
+        int totalItems = 0;
 
-        double tongDoanhThu = 0;
-        int tongSoMay = 0;
-
-        duLieuHoaDon.setRowCount(0);
-        for (Invoice hoaDon : dsHoaDon) {
-            tongDoanhThu += hoaDon.layTienPhaiTra();
-            for (InvoiceDetail dongHang : hoaDon.layChiTiet()) {
-                tongSoMay += dongHang.laySoLuong();
+        invoiceTableModel.setRowCount(0);
+        for (Invoice inv : invoices) {
+            totalRev += inv.getFinalAmount();
+            for (InvoiceDetail d : inv.getDetails()) {
+                totalItems += d.getQuantity();
             }
 
-            duLieuHoaDon.addRow(new Object[] {hoaDon.layMa(), FormatUtil.dinhDangNgayGio(hoaDon.layNgayLap()),
-                    hoaDon.layTenKhachHang(), hoaDon.layTenDangNhapThuNgan(),
-                    FormatUtil.dinhDangTien(hoaDon.layTienPhaiTra())});
+            invoiceTableModel.addRow(new Object[]{
+                    inv.getId(),
+                    FormatUtil.formatDateTime(inv.getInvoiceDate()),
+                    inv.getCustomerName(),
+                    inv.getSellerUsername(),
+                    FormatUtil.formatCurrency(inv.getFinalAmount())
+            });
         }
 
-        nhanDoanhThu.setText(FormatUtil.dinhDangTien(tongDoanhThu));
-        nhanSoHoaDon.setText(FormatUtil.dinhDangSo(dsHoaDon.size()));
-        nhanSoMayDaBan.setText(FormatUtil.dinhDangSo(tongSoMay) + " chiếc");
+        lblFilteredRevenue.setText(FormatUtil.formatCurrency(totalRev));
+        lblFilteredOrders.setText(FormatUtil.formatNumber(invoices.size()));
+        lblFilteredItemsSold.setText(FormatUtil.formatNumber(totalItems) + " chiếc");
 
-        duLieuChiTiet.setRowCount(0);
+        detailTableModel.setRowCount(0);
 
-        duLieuBanChay.setRowCount(0);
-        List<StatisticsService.TopProductItem> dsBanChay =
-                dieuKhien.layDichVuThongKe().laySanPhamBanChay(dsHoaDon, 10);
-        for (StatisticsService.TopProductItem matHang : dsBanChay) {
-            duLieuBanChay.addRow(new Object[] {matHang.layMaSanPham(), matHang.layTenSanPham(),
-                    matHang.layTongDaBan(), FormatUtil.dinhDangTien(matHang.layTongDoanhThu())});
+        // Reload Top Selling
+        topProductsTableModel.setRowCount(0);
+        List<StatisticsService.TopProductItem> topItems = appController.getStatisticsService().getTopSellingProducts(invoices,10);
+        for (StatisticsService.TopProductItem item : topItems) {
+            topProductsTableModel.addRow(new Object[]{
+                    item.getProductId(),
+                    item.getProductName(),
+                    item.getTotalSold(),
+                    FormatUtil.formatCurrency(item.getTotalRevenue())
+            });
         }
     }
 
-    private void hienChiTietHoaDon() {
-        int dongChon = bangHoaDon.getSelectedRow();
-        if (dongChon >= 0) {
-            String maHoaDon = (String) duLieuHoaDon.getValueAt(dongChon, 0);
+    private void showSelectedInvoiceDetails() {
+        int selected = tblInvoices.getSelectedRow();
+        if (selected >= 0) {
+            String invId = (String) invoiceTableModel.getValueAt(selected, 0);
             try {
-                Invoice hoaDon = dieuKhien.layDichVuBanHang().timHoaDonTheoMa(maHoaDon);
-                duLieuChiTiet.setRowCount(0);
-                for (InvoiceDetail dongHang : hoaDon.layChiTiet()) {
-                    duLieuChiTiet.addRow(new Object[] {dongHang.layMaSanPham(), dongHang.layTenSanPham(),
-                            FormatUtil.dinhDangTien(dongHang.layDonGia()), dongHang.laySoLuong(),
-                            FormatUtil.dinhDangTien(dongHang.layThanhTien())});
+                Invoice inv = appController.getSalesService().getInvoiceById(invId);
+                detailTableModel.setRowCount(0);
+                for (InvoiceDetail d : inv.getDetails()) {
+                    detailTableModel.addRow(new Object[]{
+                            d.getProductId(),
+                            d.getProductName(),
+                            FormatUtil.formatCurrency(d.getUnitPrice()),
+                            d.getQuantity(),
+                            FormatUtil.formatCurrency(d.getTotalAmount())
+                    });
                 }
-            } catch (Exception boQua) {
-            }
+            } catch (Exception ignored) {}
         }
     }
 }

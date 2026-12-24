@@ -5,22 +5,22 @@ import java.util.*;
 
 public class ProductRepository extends FileRepository<Product> {
     public ProductRepository() {
-        super("products.dat", Product.class, Product::layMa);
+        super("products.dat", Product.class, Product::getId);
     }
 
-    public List<Product> timKiem(String tuKhoa) {
-        if (tuKhoa == null || tuKhoa.trim().isEmpty()) {
-            return layTatCa();
+    public List<Product> search(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return findAll();
         }
-        String tuKhoaThuong = tuKhoa.toLowerCase().trim();
-        List<Product> dsKetQua = new ArrayList<>();
-        for (Product sanPham : layTatCa()) {
-            if (sanPham.layMa().toLowerCase().contains(tuKhoaThuong)
-                    || sanPham.layTen().toLowerCase().contains(tuKhoaThuong)
-                    || sanPham.layHang().toLowerCase().contains(tuKhoaThuong)) {
-                dsKetQua.add(sanPham);
+        String lower = keyword.toLowerCase().trim();
+        List<Product> results = new ArrayList<>();
+        for (Product p : findAll()) {
+            if (p.getId().toLowerCase().contains(lower) ||
+                p.getName().toLowerCase().contains(lower) ||
+                p.getBrand().toLowerCase().contains(lower)) {
+                results.add(p);
             }
         }
-        return dsKetQua;
+        return results;
     }
 }

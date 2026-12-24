@@ -1,160 +1,108 @@
 package model;
 
-import java.io.*;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 public class User implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String tenDangNhap;
-    private String matKhau;
-    private String hoTen;
-    private Role vaiTro;
-    private String soDienThoai;
-    private String diaChiEmail;
-    private LocalDateTime ngayTao;
+    private String username;
+    private String password;
+    private String fullName;
+    private Role role;
+    private String phone;
+    private String email;
+    private LocalDateTime createdAt;
 
     public User() {
-        this.ngayTao = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now();
     }
 
-    public User(String tenDangNhap, String matKhau, String hoTen, Role vaiTro, String soDienThoai,
-            String diaChiEmail) {
-        this.tenDangNhap = tenDangNhap;
-        this.matKhau = matKhau;
-        this.hoTen = hoTen;
-        this.vaiTro = vaiTro;
-        this.soDienThoai = soDienThoai;
-        this.diaChiEmail = diaChiEmail;
-        this.ngayTao = LocalDateTime.now();
+    public User(String username, String password, String fullName, Role role, String phone, String email) {
+        this.username = username;
+        this.password = password;
+        this.fullName = fullName;
+        this.role = role;
+        this.phone = phone;
+        this.email = email;
+        this.createdAt = LocalDateTime.now();
     }
 
-    public String layTenDangNhap() {
-        return tenDangNhap;
+    public String getUsername() {
+        return username;
     }
 
-    public void datTenDangNhap(String tenDangNhap) {
-        this.tenDangNhap = tenDangNhap;
+    public void setUsername(String username) {
+        this.username = username;
     }
 
-    public String layMatKhau() {
-        return matKhau;
+    public String getPassword() {
+        return password;
     }
 
-    public void datMatKhau(String matKhau) {
-        this.matKhau = matKhau;
+    public void setPassword(String password) {
+        this.password = password;
     }
 
-    public String layHoTen() {
-        return hoTen;
+    public String getFullName() {
+        return fullName;
     }
 
-    public void datHoTen(String hoTen) {
-        this.hoTen = hoTen;
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
-    public Role layVaiTro() {
-        return vaiTro;
+    public Role getRole() {
+        return role;
     }
 
-    public void datVaiTro(Role vaiTro) {
-        this.vaiTro = vaiTro;
+    public void setRole(Role role) {
+        this.role = role;
     }
 
-    public String laySoDienThoai() {
-        return soDienThoai;
+    public String getPhone() {
+        return phone;
     }
 
-    public void datSoDienThoai(String soDienThoai) {
-        this.soDienThoai = soDienThoai;
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 
-    public String layEmail() {
-        return diaChiEmail;
+    public String getEmail() {
+        return email;
     }
 
-    public void datEmail(String diaChiEmail) {
-        this.diaChiEmail = diaChiEmail;
+    public void setEmail(String email) {
+        this.email = email;
     }
 
-    public LocalDateTime layNgayTao() {
-        return ngayTao;
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
 
-    public void datNgayTao(LocalDateTime ngayTao) {
-        this.ngayTao = ngayTao;
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 
-    // Tài khoản cũ chưa có hai cờ này, mặc định đều là false.
-    private boolean biKhoa;
-    private boolean matKhauTam;
+    // Old serialized users lack these flags and therefore remain active.
+    private boolean locked;
+    private boolean temporary;
 
-    public boolean biKhoa() {
-        return biKhoa;
-    }
+    public boolean isLocked() { return locked; }
+    public void setLocked(boolean value) { locked = value; }
+    public boolean isTemporary() { return temporary; }
+    public void setTemporary(boolean value) { temporary = value; }
 
-    public void datTrangThaiKhoa(boolean giaTri) {
-        biKhoa = giaTri;
-    }
-
-    public boolean dungMatKhauTam() {
-        return matKhauTam;
-    }
-
-    public void datMatKhauTam(boolean giaTri) {
-        matKhauTam = giaTri;
-    }
-
-    public User saoChep() {
-        User ketQua = new User(tenDangNhap, matKhau, hoTen, vaiTro, soDienThoai, diaChiEmail);
-        ketQua.ngayTao = ngayTao;
-        ketQua.biKhoa = biKhoa;
-        ketQua.matKhauTam = matKhauTam;
-        return ketQua;
+    public User copy() {
+        User result = new User(username, password, fullName, role, phone, email);
+        result.createdAt = createdAt;
+        result.locked = locked;
+        result.temporary = temporary;
+        return result;
     }
 
     @Override
     public String toString() {
-        return hoTen + " (" + tenDangNhap + " - " + vaiTro.layTenHienThi() + ")";
-    }
-
-    // Dùng tên cũ trong tệp .dat để đọc được dữ liệu của các bản trước.
-    private static final ObjectStreamField[] serialPersistentFields = {
-            new ObjectStreamField("username", String.class),
-            new ObjectStreamField("password", String.class),
-            new ObjectStreamField("fullName", String.class),
-            new ObjectStreamField("role", Role.class),
-            new ObjectStreamField("phone", String.class),
-            new ObjectStreamField("email", String.class),
-            new ObjectStreamField("createdAt", LocalDateTime.class),
-            new ObjectStreamField("locked", boolean.class),
-            new ObjectStreamField("temporary", boolean.class),
-    };
-
-    private void writeObject(ObjectOutputStream luongGhi) throws IOException {
-        ObjectOutputStream.PutField duLieu = luongGhi.putFields();
-        duLieu.put("username", tenDangNhap);
-        duLieu.put("password", matKhau);
-        duLieu.put("fullName", hoTen);
-        duLieu.put("role", vaiTro);
-        duLieu.put("phone", soDienThoai);
-        duLieu.put("email", diaChiEmail);
-        duLieu.put("createdAt", ngayTao);
-        duLieu.put("locked", biKhoa);
-        duLieu.put("temporary", matKhauTam);
-        luongGhi.writeFields();
-    }
-
-    private void readObject(ObjectInputStream luongDoc) throws IOException, ClassNotFoundException {
-        ObjectInputStream.GetField duLieu = luongDoc.readFields();
-        tenDangNhap = (String) duLieu.get("username", null);
-        matKhau = (String) duLieu.get("password", null);
-        hoTen = (String) duLieu.get("fullName", null);
-        vaiTro = (Role) duLieu.get("role", null);
-        soDienThoai = (String) duLieu.get("phone", null);
-        diaChiEmail = (String) duLieu.get("email", null);
-        ngayTao = (LocalDateTime) duLieu.get("createdAt", null);
-        biKhoa = duLieu.get("locked", false);
-        matKhauTam = duLieu.get("temporary", false);
+        return fullName + " (" + username + " - " + role.getDisplayName() + ")";
     }
 }

@@ -1,96 +1,68 @@
 package model;
 
-import java.io.*;
+import java.io.Serializable;
 
 public class Customer implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String maKhachHang;
-    private String ten;
-    private String soDienThoai;
-    private String diaChiEmail;
-    private String diaChi;
+    private String id;
+    private String name;
+    private String phone;
+    private String email;
+    private String address;
 
     public Customer() {}
 
-    public Customer(String maKhachHang, String ten, String soDienThoai, String diaChiEmail, String diaChi) {
-        this.maKhachHang = maKhachHang;
-        this.ten = ten;
-        this.soDienThoai = soDienThoai;
-        this.diaChiEmail = diaChiEmail;
-        this.diaChi = diaChi;
+    public Customer(String id, String name, String phone, String email, String address) {
+        this.id = id;
+        this.name = name;
+        this.phone = phone;
+        this.email = email;
+        this.address = address;
     }
 
-    public String layMa() {
-        return maKhachHang;
+    public String getId() {
+        return id;
     }
 
-    public void datMa(String maKhachHang) {
-        this.maKhachHang = maKhachHang;
+    public void setId(String id) {
+        this.id = id;
     }
 
-    public String layTen() {
-        return ten;
+    public String getName() {
+        return name;
     }
 
-    public void datTen(String ten) {
-        this.ten = ten;
+    public void setName(String name) {
+        this.name = name;
     }
 
-    public String laySoDienThoai() {
-        return soDienThoai;
+    public String getPhone() {
+        return phone;
     }
 
-    public void datSoDienThoai(String soDienThoai) {
-        this.soDienThoai = soDienThoai;
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 
-    public String layEmail() {
-        return diaChiEmail;
+    public String getEmail() {
+        return email;
     }
 
-    public void datEmail(String diaChiEmail) {
-        this.diaChiEmail = diaChiEmail;
+    public void setEmail(String email) {
+        this.email = email;
     }
 
-    public String layDiaChi() {
-        return diaChi;
+    public String getAddress() {
+        return address;
     }
 
-    public void datDiaChi(String diaChi) {
-        this.diaChi = diaChi;
+    public void setAddress(String address) {
+        this.address = address;
     }
 
     @Override
     public String toString() {
-        return ten + " - " + soDienThoai + " (" + maKhachHang + ")";
-    }
-
-    // Dùng tên cũ trong tệp .dat để đọc được dữ liệu của các bản trước.
-    private static final ObjectStreamField[] serialPersistentFields = {
-            new ObjectStreamField("id", String.class),
-            new ObjectStreamField("name", String.class),
-            new ObjectStreamField("phone", String.class),
-            new ObjectStreamField("email", String.class),
-            new ObjectStreamField("address", String.class),
-    };
-
-    private void writeObject(ObjectOutputStream luongGhi) throws IOException {
-        ObjectOutputStream.PutField duLieu = luongGhi.putFields();
-        duLieu.put("id", maKhachHang);
-        duLieu.put("name", ten);
-        duLieu.put("phone", soDienThoai);
-        duLieu.put("email", diaChiEmail);
-        duLieu.put("address", diaChi);
-        luongGhi.writeFields();
-    }
-
-    private void readObject(ObjectInputStream luongDoc) throws IOException, ClassNotFoundException {
-        ObjectInputStream.GetField duLieu = luongDoc.readFields();
-        maKhachHang = (String) duLieu.get("id", null);
-        ten = (String) duLieu.get("name", null);
-        soDienThoai = (String) duLieu.get("phone", null);
-        diaChiEmail = (String) duLieu.get("email", null);
-        diaChi = (String) duLieu.get("address", null);
+        return name + " - " + phone + " (" + id + ")";
     }
 }

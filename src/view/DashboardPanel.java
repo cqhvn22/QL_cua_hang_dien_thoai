@@ -15,163 +15,177 @@ import java.awt.*;
 import java.util.List;
 
 public class DashboardPanel extends JPanel {
-    private final AppController dieuKhien;
+    private final AppController appController;
 
-    private final RevenueChart bieuDo = new RevenueChart();
-    private JPanel theDoanhThu, theHoaDon, theBanChay;
-    private JLabel nhanDoanhThu;
-    private JLabel nhanSoDon;
-    private JLabel nhanSoSanPham;
-    private JLabel nhanSapHet;
+    private final RevenueChart chart = new RevenueChart();
+    private JPanel revenue, orders, top;
+    private JLabel lblRevenueValue;
+    private JLabel lblOrdersValue;
+    private JLabel lblProductsValue;
+    private JLabel lblLowStockValue;
 
-    private DefaultTableModel duLieuBanChay;
-    private DefaultTableModel duLieuSapHet;
+    private DefaultTableModel topProductsTableModel;
+    private DefaultTableModel lowStockTableModel;
 
-    public DashboardPanel(AppController dieuKhien) {
-        this.dieuKhien = dieuKhien;
-        taoGiaoDien();
+    public DashboardPanel(AppController appController) {
+        this.appController = appController;
+        initComponents();
     }
 
-    private void taoGiaoDien() {
+    private void initComponents() {
         setLayout(new BorderLayout(15, 15));
-        setBackground(UIStyle.NEN_CHINH);
+        setBackground(UIStyle.BG_MAIN);
         setBorder(new EmptyBorder(20, 25, 20, 25));
 
-        JPanel tieuDeTren = new JPanel(new BorderLayout());
-        tieuDeTren.setOpaque(false);
+        // Top Header
+        JPanel topHeader = new JPanel(new BorderLayout());
+        topHeader.setOpaque(false);
 
-        JLabel nhanTieuDe = new JLabel("Tổng quan");
-        nhanTieuDe.setFont(UIStyle.CHU_TIEU_DE);
-        nhanTieuDe.setForeground(UIStyle.MAU_CHU_CHINH);
+        JLabel lblTitle = new JLabel("Tổng quan");
+        lblTitle.setFont(UIStyle.FONT_TITLE);
+        lblTitle.setForeground(UIStyle.TEXT_MAIN);
 
-        JButton nutLamMoi = UIStyle.taoNutPhu("Làm mới dữ liệu");
-        nutLamMoi.addActionListener(suKien -> taiLaiDuLieu());
+        JButton btnRefresh = UIStyle.createSecondaryButton("Làm mới dữ liệu");
+        btnRefresh.addActionListener(e -> reloadData());
 
-        tieuDeTren.add(nhanTieuDe, BorderLayout.WEST);
-        tieuDeTren.add(nutLamMoi, BorderLayout.EAST);
-        add(tieuDeTren, BorderLayout.NORTH);
+        topHeader.add(lblTitle, BorderLayout.WEST);
+        topHeader.add(btnRefresh, BorderLayout.EAST);
+        add(topHeader, BorderLayout.NORTH);
 
-        JPanel khungGiua = new JPanel(new BorderLayout(15, 20));
-        khungGiua.setOpaque(false);
+        // Center Content
+        JPanel centerPanel = new JPanel(new BorderLayout(15, 20));
+        centerPanel.setOpaque(false);
 
-        JPanel khungThongKe = Page.taoLuoi(830, 4, 2, 12);
-        khungThongKe.setOpaque(false);
-        JPanel tongKet = new JPanel(new BorderLayout(0, 12)) {
+        // 1. KPI Metric Cards
+        JPanel kpiPanel = Page.grid(830,4,2,12);
+        kpiPanel.setOpaque(false);
+        JPanel summary = new JPanel(new BorderLayout(0,12)) {
             public Dimension getPreferredSize() {
-                return new Dimension(0,
-                        (bieuDo.isVisible() && getParent().getParent().getWidth() < 880 ? 184 : 88)
-                                + (bieuDo.isVisible() ? 157 : 0));
+                return new Dimension(0,(chart.isVisible() && getParent().getParent().getWidth()<880 ? 184 : 88)
+                        + (chart.isVisible() ? 157 : 0));
             }
         };
-        tongKet.setOpaque(false);
-        tongKet.add(khungThongKe);
-        tongKet.add(bieuDo, BorderLayout.SOUTH);
+        summary.setOpaque(false);
+        summary.add(kpiPanel);
+        summary.add(chart,BorderLayout.SOUTH);
 
-        nhanDoanhThu = new JLabel("0 đ");
-        nhanSoDon = new JLabel("0");
-        nhanSoSanPham = new JLabel("0");
-        nhanSapHet = new JLabel("0");
+        lblRevenueValue = new JLabel("0 đ");
+        lblOrdersValue = new JLabel("0");
+        lblProductsValue = new JLabel("0");
+        lblLowStockValue = new JLabel("0");
 
-        khungThongKe.add(theDoanhThu = taoTheThongKe("DOANH THU", nhanDoanhThu, UIStyle.MAU_CHINH));
-        khungThongKe.add(theHoaDon = taoTheThongKe("HÓA ĐƠN", nhanSoDon, UIStyle.MAU_THANH_CONG));
-        khungThongKe.add(taoTheThongKe("MÃ SẢN PHẨM", nhanSoSanPham, UIStyle.MAU_THONG_TIN));
-        khungThongKe.add(taoTheThongKe("SẮP HẾT HÀNG", nhanSapHet, UIStyle.MAU_CANH_BAO));
+        kpiPanel.add(revenue = createKpiCard("DOANH THU", lblRevenueValue, UIStyle.PRIMARY));
+        kpiPanel.add(orders = createKpiCard("HÓA ĐƠN", lblOrdersValue, UIStyle.SUCCESS));
+        kpiPanel.add(createKpiCard("MÃ SẢN PHẨM", lblProductsValue, UIStyle.INFO));
+        kpiPanel.add(createKpiCard("SẮP HẾT HÀNG", lblLowStockValue, UIStyle.DANGER));
 
-        khungGiua.add(tongKet, BorderLayout.NORTH);
+        centerPanel.add(summary, BorderLayout.NORTH);
 
-        JPanel khungCacBang = Page.taoLuoi(830, 2, 1, 12);
-        khungCacBang.setOpaque(false);
+        // 2. Tables Split (Top Selling & Low Stock)
+        JPanel tablesPanel = Page.grid(830,2,1,12);
+        tablesPanel.setOpaque(false);
 
-        JPanel khungTrai = theBanChay = UIStyle.taoKhung();
-        khungTrai.setLayout(new BorderLayout(10, 10));
-        JLabel tieuDeBanChay = new JLabel("5 sản phẩm bán chạy nhất");
-        tieuDeBanChay.setFont(UIStyle.CHU_TIEU_DE_PHU);
-        tieuDeBanChay.setForeground(UIStyle.MAU_CHU_CHINH);
-        khungTrai.add(tieuDeBanChay, BorderLayout.NORTH);
+        // Left Card: Top Selling
+        JPanel leftCard = top = UIStyle.createCardPanel();
+        leftCard.setLayout(new BorderLayout(10, 10));
+        JLabel lblTopTitle = new JLabel("5 sản phẩm bán chạy nhất");
+        lblTopTitle.setFont(UIStyle.FONT_SUBTITLE);
+        lblTopTitle.setForeground(UIStyle.TEXT_MAIN);
+        leftCard.add(lblTopTitle, BorderLayout.NORTH);
 
-        duLieuBanChay =
-                new DefaultTableModel(new String[] {"Mã SP", "Tên sản phẩm", "Đã bán", "Trước giảm"}, 0) {
-                    @Override
-                    public boolean isCellEditable(int dong, int chiSoCot) {
-                        return false;
-                    }
-                };
-        JTable bangBanChay = new JTable(duLieuBanChay);
-        UIStyle.dinhDangBang(bangBanChay);
-        khungTrai.add(new JScrollPane(bangBanChay), BorderLayout.CENTER);
-
-        JPanel khungPhai = UIStyle.taoKhung();
-        khungPhai.setLayout(new BorderLayout(10, 10));
-        JLabel tieuDeSapHet = new JLabel("Cần nhập thêm  ·  Tồn ≤ 5");
-        tieuDeSapHet.setFont(UIStyle.CHU_TIEU_DE_PHU);
-        tieuDeSapHet.setForeground(UIStyle.MAU_CANH_BAO);
-        khungPhai.add(tieuDeSapHet, BorderLayout.NORTH);
-
-        duLieuSapHet = new DefaultTableModel(
-                new String[] {"Mã SP", "Tên điện thoại", "Hãng", "Tồn kho", "Giá bán"}, 0) {
+        topProductsTableModel = new DefaultTableModel(new String[]{"Mã SP", "Tên sản phẩm", "Đã bán", "Trước giảm"}, 0) {
             @Override
-            public boolean isCellEditable(int dong, int chiSoCot) {
+            public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
-        JTable bangSapHet = new JTable(duLieuSapHet);
-        UIStyle.dinhDangBang(bangSapHet);
-        khungPhai.add(new JScrollPane(bangSapHet), BorderLayout.CENTER);
+        JTable tblTop = new JTable(topProductsTableModel);
+        UIStyle.styleTable(tblTop);
+        leftCard.add(new JScrollPane(tblTop), BorderLayout.CENTER);
 
-        khungCacBang.add(khungTrai);
-        khungCacBang.add(khungPhai);
+        // Right Card: Low Stock Warning
+        JPanel rightCard = UIStyle.createCardPanel();
+        rightCard.setLayout(new BorderLayout(10, 10));
+        JLabel lblLowTitle = new JLabel("Cần nhập thêm  ·  Tồn ≤ 5");
+        lblLowTitle.setFont(UIStyle.FONT_SUBTITLE);
+        lblLowTitle.setForeground(UIStyle.DANGER);
+        rightCard.add(lblLowTitle, BorderLayout.NORTH);
 
-        khungGiua.add(khungCacBang, BorderLayout.CENTER);
+        lowStockTableModel = new DefaultTableModel(new String[]{"Mã SP", "Tên điện thoại", "Hãng", "Tồn kho", "Giá bán"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        JTable tblLowStock = new JTable(lowStockTableModel);
+        UIStyle.styleTable(tblLowStock);
+        rightCard.add(new JScrollPane(tblLowStock), BorderLayout.CENTER);
 
-        add(khungGiua, BorderLayout.CENTER);
+        tablesPanel.add(leftCard);
+        tablesPanel.add(rightCard);
+
+        centerPanel.add(tablesPanel, BorderLayout.CENTER);
+
+        add(centerPanel, BorderLayout.CENTER);
     }
 
-    private JPanel taoTheThongKe(String tieuDe, JLabel nhanGiaTri, Color mauNhan) {
-        JPanel the = new JPanel(new BorderLayout(8, 8));
-        the.setBackground(Color.WHITE);
-        the.setBorder(
-                new CompoundBorder(new LineBorder(UIStyle.MAU_VIEN, 1, true), new EmptyBorder(15, 18, 15, 18)));
+    private JPanel createKpiCard(String title, JLabel valueLabel, Color accentColor) {
+        JPanel card = new JPanel(new BorderLayout(8, 8));
+        card.setBackground(Color.WHITE);
+        card.setBorder(new CompoundBorder(
+                new LineBorder(UIStyle.BORDER_COLOR, 1, true),
+                new EmptyBorder(15, 18, 15, 18)
+        ));
 
-        JLabel nhanTieuDe = new JLabel(tieuDe);
-        nhanTieuDe.setFont(UIStyle.CHU_DAM);
-        nhanTieuDe.setForeground(UIStyle.MAU_CHU_PHU);
+        JLabel lblTitle = new JLabel(title);
+        lblTitle.setFont(UIStyle.FONT_BOLD);
+        lblTitle.setForeground(UIStyle.TEXT_MUTED);
 
-        nhanGiaTri.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        nhanGiaTri.setForeground(mauNhan);
+        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        valueLabel.setForeground(accentColor);
 
-        the.add(nhanTieuDe, BorderLayout.NORTH);
-        the.add(nhanGiaTri, BorderLayout.CENTER);
-        return the;
+        card.add(lblTitle, BorderLayout.NORTH);
+        card.add(valueLabel, BorderLayout.CENTER);
+        return card;
     }
 
-    public void taiLaiDuLieu() {
-        StatisticsService xuLyThongKe = dieuKhien.layDichVuThongKe();
+    public void reloadData() {
+        StatisticsService statService = appController.getStatisticsService();
 
-        boolean laQuanLy = dieuKhien.laQuanLy();
-        for (JPanel khoiThongKe : new JPanel[] {theDoanhThu, theHoaDon, theBanChay, bieuDo})
-            khoiThongKe.setVisible(laQuanLy);
+        boolean admin = appController.isAdmin();
+        for (JPanel block : new JPanel[]{revenue, orders, top, chart}) block.setVisible(admin);
         revalidate();
-        if (laQuanLy) {
-            bieuDo.hienDoanhThu(dieuKhien.layDichVuBanHang().layDanhSachHoaDon());
-            nhanDoanhThu.setText(FormatUtil.dinhDangTien(xuLyThongKe.tinhTongDoanhThu()));
-            nhanSoDon.setText(FormatUtil.dinhDangSo(xuLyThongKe.demHoaDon()));
+        if (admin) {
+            chart.showInvoices(appController.getSalesService().getAllInvoices());
+            lblRevenueValue.setText(FormatUtil.formatCurrency(statService.getTotalRevenue()));
+            lblOrdersValue.setText(FormatUtil.formatNumber(statService.getTotalInvoicesCount()));
         }
-        nhanSoSanPham.setText(FormatUtil.dinhDangSo(xuLyThongKe.demSanPham()));
-        nhanSapHet.setText(FormatUtil.dinhDangSo(xuLyThongKe.demSanPhamSapHet(5)) + " sp");
+        lblProductsValue.setText(FormatUtil.formatNumber(statService.getTotalProductsCount()));
+        lblLowStockValue.setText(FormatUtil.formatNumber(statService.getLowStockCount(5)) + " sp");
 
-        duLieuBanChay.setRowCount(0);
-        List<StatisticsService.TopProductItem> dsBanChay =
-                laQuanLy ? xuLyThongKe.laySanPhamBanChay(5) : List.of();
-        for (StatisticsService.TopProductItem matHang : dsBanChay) {
-            duLieuBanChay.addRow(new Object[] {matHang.layMaSanPham(), matHang.layTenSanPham(),
-                    matHang.layTongDaBan(), FormatUtil.dinhDangTien(matHang.layTongDoanhThu())});
+        // Reload Top Selling
+        topProductsTableModel.setRowCount(0);
+        List<StatisticsService.TopProductItem> topItems = admin ? statService.getTopSellingProducts(5) : List.of();
+        for (StatisticsService.TopProductItem item : topItems) {
+            topProductsTableModel.addRow(new Object[]{
+                    item.getProductId(),
+                    item.getProductName(),
+                    item.getTotalSold(),
+                    FormatUtil.formatCurrency(item.getTotalRevenue())
+            });
         }
 
-        duLieuSapHet.setRowCount(0);
-        List<Product> dsSapHet = dieuKhien.layDichVuSanPham().laySanPhamSapHet(5);
-        for (Product sanPham : dsSapHet) {
-            duLieuSapHet.addRow(new Object[] {sanPham.layMa(), sanPham.layTen(), sanPham.layHang(),
-                    sanPham.laySoLuongTon() + " chiếc", FormatUtil.dinhDangTien(sanPham.layGiaBan())});
+        // Reload Low Stock
+        lowStockTableModel.setRowCount(0);
+        List<Product> lowList = appController.getProductService().getLowStockProducts(5);
+        for (Product p : lowList) {
+            lowStockTableModel.addRow(new Object[]{
+                    p.getId(),
+                    p.getName(),
+                    p.getBrand(),
+                    p.getStockQuantity() + " chiếc",
+                    FormatUtil.formatCurrency(p.getPrice())
+            });
         }
     }
 }

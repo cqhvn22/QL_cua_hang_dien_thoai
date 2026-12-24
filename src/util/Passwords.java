@@ -7,41 +7,28 @@ import java.util.Base64;
 
 public final class Passwords {
     private Passwords() {}
+    private static final String PREFIX = "pbkdf2-sha256:600000:";
 
-    private static final String TIEN_TO = "pbkdf2-sha256:600000:";
-
-    private static byte[] taoKhoa(String giaTri, byte[] muoi) {
-        PBEKeySpec thongSoKhoa = new PBEKeySpec(giaTri.toCharArray(), muoi, 600000, 256);
-        try {
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                    .generateSecret(thongSoKhoa)
-                    .getEncoded();
-        } catch (GeneralSecurityException loi) {
-            throw new IllegalStateException("Không tạo được khóa mật khẩu", loi);
-        } finally {
-            thongSoKhoa.clearPassword();
-        }
+    private static byte[] derive(String value, byte[] salt) {
+        PBEKeySpec key = new PBEKeySpec(value.toCharArray(), salt, 600000, 256);
+        try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(key).getEncoded(); }
+        catch (GeneralSecurityException ex) { throw new IllegalStateException("Không tạo được khóa mật khẩu", ex); }
+        finally { key.clearPassword(); }
     }
 
-    public static String bamMatKhau(String giaTri) {
-        byte[] muoi = new byte[16];
-        new SecureRandom().nextBytes(muoi);
-        var boMaHoa = Base64.getEncoder();
-        return TIEN_TO + boMaHoa.encodeToString(muoi) + ":" + boMaHoa.encodeToString(taoKhoa(giaTri, muoi));
+    public static String hash(String value) {
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        var enc = Base64.getEncoder();
+        return PREFIX + enc.encodeToString(salt) + ":" + enc.encodeToString(derive(value,salt));
     }
 
-    public static boolean daBam(String matKhauDaLuu) {
-        return matKhauDaLuu.startsWith(TIEN_TO);
-    }
+    public static boolean encoded(String stored) { return stored.startsWith(PREFIX); }
 
-    public static boolean khopMatKhau(String duLieuNhap, String matKhauDaLuu) {
-        if (!daBam(matKhauDaLuu))
-            return matKhauDaLuu.equals(
-                    duLieuNhap); // Tài khoản cũ chuyển sang mật khẩu đã băm sau lần đăng nhập thành công.
-        String[] cacPhan = matKhauDaLuu.substring(TIEN_TO.length()).split(":");
-        var boGiaiMa = Base64.getDecoder();
-        return cacPhan.length == 2
-                && MessageDigest.isEqual(
-                        taoKhoa(duLieuNhap, boGiaiMa.decode(cacPhan[0])), boGiaiMa.decode(cacPhan[1]));
+    public static boolean matches(String input, String stored) {
+        if (!encoded(stored)) return stored.equals(input); // Existing local accounts migrate after login.
+        String[] parts = stored.substring(PREFIX.length()).split(":");
+        var dec = Base64.getDecoder();
+        return parts.length == 2 && MessageDigest.isEqual(derive(input, dec.decode(parts[0])), dec.decode(parts[1]));
     }
 }

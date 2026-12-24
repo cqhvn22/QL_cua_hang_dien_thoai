@@ -13,146 +13,151 @@ import javax.swing.border.LineBorder;
 import java.awt.*;
 
 public class LoginPanel extends JPanel {
-    private final AppController dieuKhien;
-    private JTextField oTenDangNhap;
-    private JPasswordField oMatKhau;
-    private JLabel nhanLoi;
+    private final AppController appController;
+    private JTextField txtUsername;
+    private JPasswordField txtPassword;
+    private JLabel lblError;
 
-    public LoginPanel(AppController dieuKhien) {
-        this.dieuKhien = dieuKhien;
-        taoGiaoDien();
+    public LoginPanel(AppController appController) {
+        this.appController = appController;
+        initComponents();
     }
 
-    private void taoGiaoDien() {
+    private void initComponents() {
         setLayout(new GridBagLayout());
-        setBackground(UIStyle.NEN_THANH_BEN);
+        setBackground(UIStyle.SIDEBAR_BG); // Light slate
 
-        JPanel the = new JPanel();
-        the.setLayout(new BoxLayout(the, BoxLayout.Y_AXIS));
-        the.setBackground(Color.WHITE);
-        the.setBorder(
-                new CompoundBorder(new LineBorder(UIStyle.MAU_VIEN, 1, true), new EmptyBorder(24, 22, 24, 22)));
-        the.setPreferredSize(new Dimension(311, 396));
+        // Main Login Card
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(Color.WHITE);
+        card.setBorder(new CompoundBorder(
+                new LineBorder(UIStyle.BORDER_COLOR, 1, true),
+                new EmptyBorder(24, 22, 24, 22)
+        ));
+        card.setPreferredSize(new Dimension(311, 396));
 
-        JLabel nhanLogo = new JLabel("TECHSTORE");
-        nhanLogo.setFont(new Font("Segoe UI", Font.BOLD, 26));
-        nhanLogo.setForeground(UIStyle.MAU_CHINH);
-        nhanLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        // Brand Header
+        JLabel lblLogo = new JLabel("TECHSTORE");
+        lblLogo.setFont(new Font("Segoe UI", Font.BOLD, 26));
+        lblLogo.setForeground(UIStyle.PRIMARY);
+        lblLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel nhanPhu = new JLabel("Quản lý cửa hàng điện thoại");
-        nhanPhu.setFont(UIStyle.CHU_THUONG);
-        nhanPhu.setForeground(UIStyle.MAU_CHU_PHU);
-        nhanPhu.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblSub = new JLabel("Quản lý cửa hàng điện thoại");
+        lblSub.setFont(UIStyle.FONT_REGULAR);
+        lblSub.setForeground(UIStyle.TEXT_MUTED);
+        lblSub.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel nhanTieuDe = new JLabel("ĐĂNG NHẬP");
-        nhanTieuDe.setFont(UIStyle.CHU_TIEU_DE_PHU);
-        nhanTieuDe.setForeground(UIStyle.MAU_CHU_CHINH);
-        nhanTieuDe.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblTitle = new JLabel("ĐĂNG NHẬP");
+        lblTitle.setFont(UIStyle.FONT_SUBTITLE);
+        lblTitle.setForeground(UIStyle.TEXT_MAIN);
+        lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // Căn nhãn theo mép trái ô nhập.
-        JLabel nhanDangNhap = new JLabel("Tên đăng nhập:");
-        nhanDangNhap.setFont(UIStyle.CHU_DAM);
-        nhanDangNhap.setForeground(UIStyle.MAU_CHU_CHINH);
-        nhanDangNhap.setHorizontalAlignment(SwingConstants.LEFT);
-        nhanDangNhap.setAlignmentX(Component.CENTER_ALIGNMENT);
-        nhanDangNhap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+        // Form Fields - Sát vào lề trái của ô nhập liệu
+        JLabel lblUser = new JLabel("Tên đăng nhập:");
+        lblUser.setFont(UIStyle.FONT_BOLD);
+        lblUser.setForeground(UIStyle.TEXT_MAIN);
+        lblUser.setHorizontalAlignment(SwingConstants.LEFT);
+        lblUser.setAlignmentX(Component.CENTER_ALIGNMENT);
+        lblUser.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
 
-        oTenDangNhap = UIStyle.taoONhap();
-        oTenDangNhap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        oTenDangNhap.setAlignmentX(Component.CENTER_ALIGNMENT);
+        txtUsername = UIStyle.createTextField();
+        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtUsername.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel nhanMatKhau = new JLabel("Mật khẩu:");
-        nhanMatKhau.setFont(UIStyle.CHU_DAM);
-        nhanMatKhau.setForeground(UIStyle.MAU_CHU_CHINH);
-        nhanMatKhau.setHorizontalAlignment(SwingConstants.LEFT);
-        nhanMatKhau.setAlignmentX(Component.CENTER_ALIGNMENT);
-        nhanMatKhau.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
 
-        oMatKhau = UIStyle.taoOMatKhau();
-        oMatKhau.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        oMatKhau.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel lblPass = new JLabel("Mật khẩu:");
+        lblPass.setFont(UIStyle.FONT_BOLD);
+        lblPass.setForeground(UIStyle.TEXT_MAIN);
+        lblPass.setHorizontalAlignment(SwingConstants.LEFT);
+        lblPass.setAlignmentX(Component.CENTER_ALIGNMENT);
+        lblPass.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
 
-        nhanLoi = new JLabel(" ");
-        nhanLoi.setFont(UIStyle.CHU_NHO);
-        nhanLoi.setForeground(UIStyle.MAU_CANH_BAO);
-        nhanLoi.setAlignmentX(Component.CENTER_ALIGNMENT);
+        txtPassword = UIStyle.createPasswordField();
+        txtPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtPassword.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JButton nutDangNhap = UIStyle.taoNutChinh("Đăng nhập");
-        nutDangNhap.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        nutDangNhap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        nutDangNhap.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        nutDangNhap.addActionListener(suKien -> xuLyDangNhap());
-        oMatKhau.addActionListener(suKien -> xuLyDangNhap());
-        oTenDangNhap.addActionListener(suKien -> xuLyDangNhap());
+        // Error message label
+        lblError = new JLabel(" ");
+        lblError.setFont(UIStyle.FONT_SMALL);
+        lblError.setForeground(UIStyle.DANGER);
+        lblError.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        the.add(nhanLogo);
-        the.add(Box.createVerticalStrut(4));
-        the.add(nhanPhu);
-        the.add(Box.createVerticalStrut(25));
-        the.add(nhanTieuDe);
-        the.add(Box.createVerticalStrut(20));
-        the.add(nhanDangNhap);
-        the.add(Box.createVerticalStrut(5));
-        the.add(oTenDangNhap);
-        the.add(Box.createVerticalStrut(15));
-        the.add(nhanMatKhau);
-        the.add(Box.createVerticalStrut(5));
-        the.add(oMatKhau);
-        the.add(Box.createVerticalStrut(10));
-        the.add(nhanLoi);
-        the.add(Box.createVerticalStrut(15));
-        the.add(nutDangNhap);
+        // Login Button
+        JButton btnLogin = UIStyle.createPrimaryButton("Đăng nhập");
+        btnLogin.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        btnLogin.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        the.setMinimumSize(new Dimension(305, 390));
-        JPanel noiDung = new JPanel(new GridBagLayout()) {
+        // Actions
+        btnLogin.addActionListener(e -> performLogin());
+        txtPassword.addActionListener(e -> performLogin());
+        txtUsername.addActionListener(e -> performLogin());
+
+        // Add to Card
+        card.add(lblLogo);
+        card.add(Box.createVerticalStrut(4));
+        card.add(lblSub);
+        card.add(Box.createVerticalStrut(25));
+        card.add(lblTitle);
+        card.add(Box.createVerticalStrut(20));
+        card.add(lblUser);
+        card.add(Box.createVerticalStrut(5));
+        card.add(txtUsername);
+        card.add(Box.createVerticalStrut(15));
+        card.add(lblPass);
+        card.add(Box.createVerticalStrut(5));
+        card.add(txtPassword);
+        card.add(Box.createVerticalStrut(10));
+        card.add(lblError);
+        card.add(Box.createVerticalStrut(15));
+        card.add(btnLogin);
+
+        card.setMinimumSize(new Dimension(305, 390));
+        JPanel body = new JPanel(new GridBagLayout()) {
             public void doLayout() {
-                int chieuRong = Math.max(305, Math.min(396, getWidth() - 20));
-                the.setBounds((getWidth() - chieuRong) / 2, (getHeight() - 396) / 2, chieuRong, 396);
+                int width = Math.max(305, Math.min(396, getWidth()-20));
+                card.setBounds((getWidth()-width)/2, (getHeight()-396)/2, width, 396);
             }
-            public Dimension getPreferredSize() {
-                return new Dimension(310, 410);
-            }
+            public Dimension getPreferredSize() { return new Dimension(310,410); }
         };
-        noiDung.setBackground(UIStyle.NEN_THANH_BEN);
-        noiDung.add(the);
-        JScrollPane khungChua = new JScrollPane(noiDung);
-        khungChua.setBorder(null);
-        khungChua.getVerticalScrollBar().setUnitIncrement(25);
+        body.setBackground(UIStyle.SIDEBAR_BG);
+        body.add(card);
+        JScrollPane pane = new JScrollPane(body);
+        pane.setBorder(null);
+        pane.getVerticalScrollBar().setUnitIncrement(25);
         setLayout(new BorderLayout());
-        add(khungChua);
+        add(pane);
     }
 
-    private void xuLyDangNhap() {
-        String tenDangNhap = oTenDangNhap.getText().trim();
-        String matKhau = new String(oMatKhau.getPassword()).trim();
+    private void performLogin() {
+        String username = txtUsername.getText().trim();
+        String password = new String(txtPassword.getPassword()).trim();
 
         try {
-            User nguoiDung;
+            User user;
             try {
-                nguoiDung = dieuKhien.layDichVuTaiKhoan().dangNhap(tenDangNhap, matKhau);
-            } catch (service.UserService.TemporaryPassword yeuCauDoiMatKhau) {
-                nguoiDung = AccountForms.doiMatKhau(this, dieuKhien.layDichVuTaiKhoan(), tenDangNhap, matKhau);
-                if (nguoiDung == null) {
-                    xoaThongTinNhap();
-                    return;
-                }
+                user = appController.getUserService().authenticate(username, password);
+            } catch (service.UserService.TemporaryPassword required) {
+                user = AccountForms.change(this, appController.getUserService(), username, password);
+                if (user == null) { clearFields(); return; }
             }
-            oMatKhau.setText("");
-            nhanLoi.setText(" ");
-            dieuKhien.khiDangNhapThanhCong(nguoiDung);
-        } catch (ValidationException | AuthenticationException loi) {
-            nhanLoi.setText(loi.getMessage());
-            JOptionPane.showMessageDialog(this, loi.getMessage(), "Lỗi đăng nhập", JOptionPane.ERROR_MESSAGE);
-        } catch (Exception loi) {
-            nhanLoi.setText("Lỗi hệ thống: " + loi.getMessage());
-            JOptionPane.showMessageDialog(this, loi.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            txtPassword.setText("");
+            lblError.setText(" ");
+            appController.onLoginSuccess(user);
+        } catch (ValidationException | AuthenticationException ex) {
+            lblError.setText(ex.getMessage());
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi đăng nhập", JOptionPane.ERROR_MESSAGE);
+        } catch (Exception ex) {
+            lblError.setText("Lỗi hệ thống: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    public void xoaThongTinNhap() {
-        oTenDangNhap.setText("");
-        oMatKhau.setText("");
-        nhanLoi.setText(" ");
+    public void clearFields() {
+        txtUsername.setText("");
+        txtPassword.setText("");
+        lblError.setText(" ");
     }
 }

@@ -6,59 +6,39 @@ import java.util.function.Function;
 import util.FileIOUtil;
 
 public abstract class FileRepository<T extends Serializable> implements IRepository<T, String> {
-    private final String tenTep;
-    private final Function<T, String> hamLayMa;
-    private Map<String, T> duLieuTheoMa = new LinkedHashMap<>();
+    private final String file;
+    private final Function<T, String> id;
+    private Map<String,T> rows = new LinkedHashMap<>();
 
-    protected FileRepository(String tenTep, Class<T> kieu, Function<T, String> hamLayMa) {
-        this.tenTep = tenTep;
-        this.hamLayMa = hamLayMa;
-        for (T dong : FileIOUtil.docDanhSach(tenTep, kieu)) {
-            String maDaChuanHoa = chuanHoaMa(hamLayMa.apply(dong));
-            if (maDaChuanHoa.isEmpty() || duLieuTheoMa.put(maDaChuanHoa, dong) != null)
-                throw new IllegalStateException("Mã trống hoặc trùng trong " + tenTep);
+    protected FileRepository(String file, Class<T> type, Function<T, String> id) {
+        this.file = file;
+        this.id = id;
+        for (T row : FileIOUtil.loadListFromFile(file, type)) {
+            String key = key(id.apply(row));
+            if (key.isEmpty() || rows.put(key, row) != null)
+                throw new IllegalStateException("Mã trống hoặc trùng trong " + file);
         }
     }
 
-    private String chuanHoaMa(String giaTri) {
-        return giaTri == null ? "" : giaTri.trim().toUpperCase(Locale.ROOT);
+    private String key(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
+    public List<T> findAll() { return new ArrayList<>(rows.values()); }
+    public Optional<T> findById(String value) { return Optional.ofNullable(rows.get(key(value))); }
+    public boolean existsById(String value) { return rows.containsKey(key(value)); }
+
+    private FileIOUtil.Change change(Map<String,T> next) {
+        return new FileIOUtil.Change(file, new ArrayList<>(next.values()), () -> rows = next);
     }
 
-    public List<T> layTatCa() {
-        return new ArrayList<>(duLieuTheoMa.values());
+    public FileIOUtil.Change prepare(Collection<T> updates) {
+        Map<String,T> next = new LinkedHashMap<>(rows);
+        for (T row : updates) next.put(key(id.apply(row)), row);
+        return change(next);
     }
 
-    public Optional<T> timTheoMa(String giaTri) {
-        return Optional.ofNullable(duLieuTheoMa.get(chuanHoaMa(giaTri)));
-    }
-
-    public boolean tonTaiMa(String giaTri) {
-        return duLieuTheoMa.containsKey(chuanHoaMa(giaTri));
-    }
-
-    private FileIOUtil.Change taoThayDoi(Map<String, T> duLieuMoi) {
-        return new FileIOUtil.Change(
-                tenTep, new ArrayList<>(duLieuMoi.values()), () -> duLieuTheoMa = duLieuMoi);
-    }
-
-    public FileIOUtil.Change chuanBiLuu(Collection<T> cacBanGhiMoi) {
-        Map<String, T> duLieuMoi = new LinkedHashMap<>(duLieuTheoMa);
-        for (T dong : cacBanGhiMoi)
-            duLieuMoi.put(chuanHoaMa(hamLayMa.apply(dong)), dong);
-        return taoThayDoi(duLieuMoi);
-    }
-
-    public void luu(T dong) {
-        FileIOUtil.luuDongBo(chuanBiLuu(List.of(dong)));
-    }
-
-    public void capNhat(T dong) {
-        luu(dong);
-    }
-
-    public void xoaTheoMa(String giaTri) {
-        Map<String, T> duLieuMoi = new LinkedHashMap<>(duLieuTheoMa);
-        if (duLieuMoi.remove(chuanHoaMa(giaTri)) != null)
-            FileIOUtil.luuDongBo(taoThayDoi(duLieuMoi));
+    public void save(T row) { FileIOUtil.commit(prepare(List.of(row))); }
+    public void update(T row) { save(row); }
+    public void deleteById(String value) {
+        Map<String,T> next = new LinkedHashMap<>(rows);
+        if (next.remove(key(value)) != null) FileIOUtil.commit(change(next));
     }
 }

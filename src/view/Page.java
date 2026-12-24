@@ -3,105 +3,81 @@ package view;
 import javax.swing.*;
 import java.awt.*;
 
-/** Cho phép cuộn khi cửa sổ quá nhỏ để hiển thị đủ các nút. */
-final class Page extends JPanel implements Scrollable {
-    private final int nguongChiaCot, chieuCaoChuan, chieuCaoKhiHep;
 
-    static JScrollPane taoVungCuon(JPanel khung, int nguongChiaCot, int chieuCaoChuan, int chieuCaoKhiHep) {
-        Page trang = new Page(khung, nguongChiaCot, chieuCaoChuan, chieuCaoKhiHep);
-        JScrollPane khungCuon = new JScrollPane(trang);
-        khungCuon.setBorder(null);
-        khungCuon.getVerticalScrollBar().setUnitIncrement(32);
-        khungCuon.getHorizontalScrollBar().setUnitIncrement(32);
-        return khungCuon;
+/** A page tracks the viewport until the controls would be squeezed out. */
+final class Page extends JPanel implements Scrollable {
+    private final int split, normalHeight, narrowHeight;
+
+    static JScrollPane wrap(JPanel panel, int split, int normalHeight, int narrowHeight) {
+        Page page = new Page(panel, split, normalHeight, narrowHeight);
+        JScrollPane scroll = new JScrollPane(page);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(32);
+        scroll.getHorizontalScrollBar().setUnitIncrement(32);
+        return scroll;
     }
 
-    private Page(JPanel khung, int nguongChiaCot, int chieuCaoChuan, int chieuCaoKhiHep) {
+    private Page(JPanel panel, int split, int normalHeight, int narrowHeight) {
         super(new BorderLayout());
-        this.nguongChiaCot = nguongChiaCot;
-        this.chieuCaoChuan = chieuCaoChuan;
-        this.chieuCaoKhiHep = chieuCaoKhiHep;
-        add(khung);
+        this.split = split;
+        this.normalHeight = normalHeight;
+        this.narrowHeight = narrowHeight;
+        add(panel);
     }
 
     public Dimension getPreferredSize() {
-        int chieuRong = getParent() instanceof JViewport vungNhin ? vungNhin.getWidth() : 980;
-        return new Dimension(
-                Math.max(460, chieuRong), chieuRong < nguongChiaCot ? chieuCaoKhiHep : chieuCaoChuan);
+        int w = getParent() instanceof JViewport v ? v.getWidth() : 980;
+        return new Dimension(Math.max(460, w), w < split ? narrowHeight : normalHeight);
+    }
+    public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+    public boolean getScrollableTracksViewportWidth() { return getParent().getWidth() >= 460; }
+    public boolean getScrollableTracksViewportHeight() { return getParent().getHeight() >= getPreferredSize().height; }
+    public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) { return 32; }
+    public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) {
+        return Math.max(32, (orientation == SwingConstants.VERTICAL ? r.height : r.width) - 45);
     }
 
-    public Dimension getPreferredScrollableViewportSize() {
-        return getPreferredSize();
-    }
+    // A single row on a large monitor, fewer columns on smaller windows.
+    static JPanel grid(int threshold, int columns, int compactColumns, int gap) {
+        JPanel panel = new JPanel(new GridLayout(0, columns, gap, gap)) {
+            @Override public void doLayout() {
 
-    public boolean getScrollableTracksViewportWidth() {
-        return getParent().getWidth() >= 460;
-    }
-
-    public boolean getScrollableTracksViewportHeight() {
-        return getParent().getHeight() >= getPreferredSize().height;
-    }
-
-    public int getScrollableUnitIncrement(Rectangle vungNhin, int phuong, int huong) {
-        return 32;
-    }
-
-    public int getScrollableBlockIncrement(Rectangle vungNhin, int phuong, int huong) {
-        return Math.max(32, (phuong == SwingConstants.VERTICAL ? vungNhin.height : vungNhin.width) - 45);
-    }
-
-    // Giảm số cột khi cửa sổ thu hẹp.
-    static JPanel taoLuoi(int nguong, int soCotMacDinh, int soCotKhiHep, int khoangCach) {
-        JPanel khung = new JPanel(new GridLayout(0, soCotMacDinh, khoangCach, khoangCach)) {
-            @Override
-            public void doLayout() {
-                int soCot = getWidth() < nguong ? soCotKhiHep : soCotMacDinh;
-                int soLuong = 0;
-                for (Component thanhPhan : getComponents())
-                    if (thanhPhan.isVisible())
-                        soLuong++;
-                if (soLuong == 0)
-                    return;
-                soCot = Math.min(soCot, soLuong);
-                int soHang = (soLuong + soCot - 1) / soCot;
-                int chieuRong = (getWidth() - (soCot - 1) * khoangCach) / soCot;
-                int chieuCao = (getHeight() - (soHang - 1) * khoangCach) / soHang;
-                int chiSo = 0;
-                for (Component thanhPhan : getComponents())
-                    if (thanhPhan.isVisible()) {
-                        thanhPhan.setBounds(chiSo % soCot * (chieuRong + khoangCach),
-                                chiSo / soCot * (chieuCao + khoangCach), chieuRong, chieuCao);
-                        chiSo++;
-                    }
+                int cols = getWidth() < threshold ? compactColumns : columns;
+                int count = 0;
+                for (Component c : getComponents()) if (c.isVisible()) count++;
+                if (count == 0) return;
+                cols = Math.min(cols, count);
+                int rows = (count + cols - 1) / cols;
+                int width = (getWidth() - (cols - 1) * gap) / cols;
+                int height = (getHeight() - (rows - 1) * gap) / rows;
+                int i = 0;
+                for (Component c : getComponents()) if (c.isVisible()) {
+                    c.setBounds(i % cols * (width + gap), i / cols * (height + gap), width, height);
+                    i++;
+                }
             }
         };
-        khung.setOpaque(false);
-        return khung;
+        panel.setOpaque(false);
+        return panel;
     }
 
-    static JPanel taoThanhCongCu(JComponent tieuDe, JComponent cacThaoTac, int nguong) {
-        JPanel khung = new JPanel(new BorderLayout(8, 6)) {
-            @Override
-            public Dimension getPreferredSize() {
-                int chieuRong = getParent() == null ? 1000 : getParent().getWidth();
-                int caoTieuDe = tieuDe.getPreferredSize().height,
-                    caoThaoTac = cacThaoTac.getPreferredSize().height;
-                return new Dimension(
-                        0, chieuRong < nguong ? caoTieuDe + caoThaoTac + 6 : Math.max(caoTieuDe, caoThaoTac));
+    static JPanel toolbar(JComponent title, JComponent actions, int threshold) {
+        JPanel p = new JPanel(new BorderLayout(8,6)) {
+            @Override public Dimension getPreferredSize() {
+                int width = getParent() == null ? 1000 : getParent().getWidth();
+                int a = title.getPreferredSize().height, b = actions.getPreferredSize().height;
+                return new Dimension(0, width < threshold ? a + b + 6 : Math.max(a,b));
             }
-            @Override
-            public void doLayout() {
-                int toaDoY = getParent().getWidth() < nguong ? tieuDe.getPreferredSize().height + 6 : 0;
-                int chieuRong =
-                        toaDoY > 0 ? getWidth() : Math.min(cacThaoTac.getPreferredSize().width, getWidth());
-                tieuDe.setBounds(0, 0, toaDoY > 0 ? getWidth() : getWidth() - chieuRong,
-                        toaDoY > 0 ? toaDoY - 6 : getHeight());
-                cacThaoTac.setBounds(getWidth() - chieuRong, toaDoY, chieuRong, getHeight() - toaDoY);
+            @Override public void doLayout() {
+                int y = getParent().getWidth() < threshold ? title.getPreferredSize().height + 6 : 0;
+                int w = y > 0 ? getWidth() : Math.min(actions.getPreferredSize().width, getWidth());
+                title.setBounds(0,0,y > 0 ? getWidth() : getWidth()-w, y > 0 ? y-6 : getHeight());
+                actions.setBounds(getWidth()-w, y, w, getHeight()-y);
             }
         };
-        khung.setOpaque(false);
-        khung.add(tieuDe, BorderLayout.WEST);
-        khung.add(cacThaoTac, BorderLayout.EAST);
-        return khung;
+        p.setOpaque(false);
+        p.add(title, BorderLayout.WEST);
+        p.add(actions, BorderLayout.EAST);
+        return p;
     }
 }

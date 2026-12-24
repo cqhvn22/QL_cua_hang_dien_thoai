@@ -13,187 +13,163 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public class UserService {
-    private final UserRepository khoTaiKhoan;
-    private final Supplier<User> phienDangNhap;
-    private final Predicate<String> daDuocSuDung;
+    private final UserRepository users;
+    private final Supplier<User> session;
+    private final Predicate<String> referenced;
 
-    public UserService(
-            UserRepository khoTaiKhoan, Supplier<User> phienDangNhap, Predicate<String> daDuocSuDung) {
-        this.khoTaiKhoan = khoTaiKhoan;
-        this.phienDangNhap = phienDangNhap;
-        this.daDuocSuDung = daDuocSuDung;
+    public UserService(UserRepository users, Supplier<User> session, Predicate<String> referenced) {
+        this.users = users;
+        this.session = session;
+        this.referenced = referenced;
     }
 
     public static final class TemporaryPassword extends AuthenticationException {
-        public TemporaryPassword() {
-            super("Hãy đổi mật khẩu tạm trước khi tiếp tục.");
+        public TemporaryPassword() { super("Hãy đổi mật khẩu tạm trước khi tiếp tục."); }
+    }
+
+    // The staff directory must not expose a password, a hash or a live repository object.
+    public record Profile(String username, String fullName, String phone, String email, Role role,
+                          LocalDateTime createdAt, boolean locked, boolean temporary) {
+        public String status() {
+            return locked ? "Đã khóa" : temporary ? "Chờ đổi mật khẩu" : "Hoạt động";
         }
     }
 
-    // Chỉ trả về thông tin hồ sơ, không trả về mật khẩu hay đối tượng gốc.
-    public record Profile(String tenDangNhap, String hoTen, String soDienThoai, String diaChiEmail, Role vaiTro,
-            LocalDateTime ngayTao, boolean biKhoa, boolean matKhauTam) {
-        public String trangThai() {
-            return biKhoa ? "Đã khóa" : matKhauTam ? "Chờ đổi mật khẩu" : "Hoạt động";
+    private User verify(String username, String password) throws AuthenticationException, ValidationException {
+        ValidationUtil.requireNonEmpty(username, "Tên đăng nhập");
+        ValidationUtil.requireNonEmpty(password, "Mật khẩu");
+        String invalid = "Tài khoản hoặc mật khẩu không chính xác!";
+        User user = users.findById(username).orElseThrow(() -> new AuthenticationException(invalid));
+        if (!Passwords.matches(password, user.getPassword())) throw new AuthenticationException(invalid);
+        if (user.isLocked()) throw new AuthenticationException("Tài khoản đã khóa. Hãy liên hệ quản lý.");
+        return user;
+    }
+
+    public User authenticate(String username, String password) throws AuthenticationException, ValidationException {
+        User user = verify(username, password);
+        if (user.isTemporary()) throw new TemporaryPassword();
+        if (!Passwords.encoded(user.getPassword())) {
+            user = user.copy();
+            user.setPassword(Passwords.hash(password));
+            users.update(user);
         }
+        return user;
     }
 
-    private User kiemTraDangNhap(String tenDangNhap, String matKhau)
-            throws AuthenticationException, ValidationException {
-        ValidationUtil.kiemTraBatBuoc(tenDangNhap, "Tên đăng nhập");
-        ValidationUtil.kiemTraBatBuoc(matKhau, "Mật khẩu");
-        String thongBaoSai = "Tài khoản hoặc mật khẩu không chính xác!";
-        User nguoiDung =
-                khoTaiKhoan.timTheoMa(tenDangNhap).orElseThrow(() -> new AuthenticationException(thongBaoSai));
-        if (!Passwords.khopMatKhau(matKhau, nguoiDung.layMatKhau()))
-            throw new AuthenticationException(thongBaoSai);
-        if (nguoiDung.biKhoa())
-            throw new AuthenticationException("Tài khoản đã khóa. Hãy liên hệ quản lý.");
-        return nguoiDung;
-    }
-
-    public User dangNhap(String tenDangNhap, String matKhau)
-            throws AuthenticationException, ValidationException {
-        User nguoiDung = kiemTraDangNhap(tenDangNhap, matKhau);
-        if (nguoiDung.dungMatKhauTam())
-            throw new TemporaryPassword();
-        if (!Passwords.daBam(nguoiDung.layMatKhau())) {
-            nguoiDung = nguoiDung.saoChep();
-            nguoiDung.datMatKhau(Passwords.bamMatKhau(matKhau));
-            khoTaiKhoan.capNhat(nguoiDung);
-        }
-        return nguoiDung;
-    }
-
-    private User layQuanLyHienTai() {
-        User nguoiThaoTac = phienDangNhap.get();
-        if (nguoiThaoTac == null || nguoiThaoTac.layVaiTro() != Role.ADMIN || nguoiThaoTac.biKhoa()
-                || nguoiThaoTac.dungMatKhauTam())
+    private User requireAdmin() {
+        User actor = session.get();
+        if (actor == null || actor.getRole() != Role.ADMIN || actor.isLocked() || actor.isTemporary())
             throw new SecurityException("Chỉ quản lý được quản lý nhân viên.");
-        return nguoiThaoTac;
+        return actor;
     }
 
-    private User layTaiKhoanDeSua(String tenDangNhap) throws NotFoundException {
-        layQuanLyHienTai();
-        return khoTaiKhoan.timTheoMa(tenDangNhap)
-                .orElseThrow(() -> new NotFoundException("Tài khoản không còn tồn tại."))
-                .saoChep();
+    private User editable(String username) throws NotFoundException {
+        requireAdmin();
+        return users.findById(username).orElseThrow(() -> new NotFoundException("Tài khoản không còn tồn tại.")).copy();
     }
 
-    private void kiemTraQuyenSua(User nguoiDung) throws ValidationException {
-        if (layQuanLyHienTai().layTenDangNhap().equalsIgnoreCase(nguoiDung.layTenDangNhap()))
+    private void checkOther(User user) throws ValidationException {
+        if (requireAdmin().getUsername().equalsIgnoreCase(user.getUsername()))
             throw new ValidationException("Không thể thực hiện thao tác này trên tài khoản đang đăng nhập.");
-        if ("admin".equalsIgnoreCase(nguoiDung.layTenDangNhap()))
+        if ("admin".equalsIgnoreCase(user.getUsername()))
             throw new ValidationException("Tài khoản quản lý mặc định được bảo vệ.");
     }
 
-    private void kiemTraMatKhau(String matKhau) throws ValidationException {
-        ValidationUtil.kiemTraBatBuoc(matKhau, "Mật khẩu mới");
-        if (matKhau.length() < 8 || matKhau.length() > 128 || !matKhau.equals(matKhau.strip()))
+    private void validatePassword(String password) throws ValidationException {
+        ValidationUtil.requireNonEmpty(password, "Mật khẩu mới");
+        if (password.length() < 8 || password.length() > 128 || !password.equals(password.strip()))
             throw new ValidationException("Mật khẩu cần 8 đến 128 ký tự, không có khoảng trắng ở hai đầu.");
     }
 
-    private void capNhatLienHe(User nguoiDung, String hoTen, String soDienThoai, String diaChiEmail)
-            throws ValidationException {
-        ValidationUtil.kiemTraBatBuoc(hoTen, "Họ và tên");
-        soDienThoai = soDienThoai == null ? "" : soDienThoai.strip();
-        diaChiEmail = diaChiEmail == null ? "" : diaChiEmail.strip();
-        if (hoTen.strip().length() > 80 || diaChiEmail.length() > 128)
+    private void setContact(User user, String fullName, String phone, String email) throws ValidationException {
+        ValidationUtil.requireNonEmpty(fullName, "Họ và tên");
+        phone = phone == null ? "" : phone.strip();
+        email = email == null ? "" : email.strip();
+        if (fullName.strip().length() > 80 || email.length() > 128)
             throw new ValidationException("Họ tên tối đa 80 ký tự, email tối đa 128 ký tự.");
-        ValidationUtil.kiemTraSoDienThoai(soDienThoai);
-        ValidationUtil.kiemTraEmail(diaChiEmail);
-        nguoiDung.datHoTen(hoTen.strip());
-        nguoiDung.datSoDienThoai(soDienThoai);
-        nguoiDung.datEmail(diaChiEmail);
+        ValidationUtil.validatePhone(phone);
+        ValidationUtil.validateEmail(email);
+        user.setFullName(fullName.strip());
+        user.setPhone(phone);
+        user.setEmail(email);
     }
 
-    public void taoTaiKhoan(String tenDangNhap, String matKhau, String hoTen, String soDienThoai,
-            String diaChiEmail, Role vaiTro) throws ValidationException, DuplicateIdException {
-        layQuanLyHienTai();
-        ValidationUtil.kiemTraBatBuoc(tenDangNhap, "Tên đăng nhập");
-        tenDangNhap = tenDangNhap.strip();
-        if (!tenDangNhap.matches("[a-zA-Z0-9._-]{3,32}"))
-            throw new ValidationException("Tên đăng nhập cần 3 đến 32 ký tự gồm chữ không dấu, số, dấu chấm, "
-                                          + "gạch dưới hoặc gạch ngang.");
-        if (khoTaiKhoan.tonTaiMa(tenDangNhap) || daDuocSuDung.test(tenDangNhap))
+    public void register(String username, String password, String fullName, String phone, String email, Role role)
+            throws ValidationException, DuplicateIdException {
+        requireAdmin();
+        ValidationUtil.requireNonEmpty(username, "Tên đăng nhập");
+        username = username.strip();
+        if (!username.matches("[a-zA-Z0-9._-]{3,32}"))
+            throw new ValidationException("Tên đăng nhập cần 3 đến 32 ký tự gồm chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.");
+        if (users.existsById(username) || referenced.test(username))
             throw new DuplicateIdException("Tên đăng nhập đã tồn tại hoặc đã gắn với chứng từ.");
-        kiemTraMatKhau(matKhau);
-        User nguoiDung = new User();
-        nguoiDung.datTenDangNhap(tenDangNhap);
-        capNhatLienHe(nguoiDung, hoTen, soDienThoai, diaChiEmail);
-        nguoiDung.datVaiTro(vaiTro == null ? Role.EMPLOYEE : vaiTro);
-        nguoiDung.datMatKhau(Passwords.bamMatKhau(matKhau));
-        nguoiDung.datMatKhauTam(true);
-        khoTaiKhoan.luu(nguoiDung);
+        validatePassword(password);
+        User user = new User();
+        user.setUsername(username);
+        setContact(user, fullName, phone, email);
+        user.setRole(role == null ? Role.EMPLOYEE : role);
+        user.setPassword(Passwords.hash(password));
+        user.setTemporary(true);
+        users.save(user);
     }
 
-    public List<Profile> layDanhSachTaiKhoan() {
-        layQuanLyHienTai();
-        return khoTaiKhoan.layTatCa()
-                .stream()
-                .map(nguoiDung
-                        -> new Profile(nguoiDung.layTenDangNhap(), nguoiDung.layHoTen(),
-                                nguoiDung.laySoDienThoai(), nguoiDung.layEmail(), nguoiDung.layVaiTro(),
-                                nguoiDung.layNgayTao(), nguoiDung.biKhoa(), nguoiDung.dungMatKhauTam()))
-                .toList();
+    public List<Profile> getAllUsers() {
+        requireAdmin();
+        return users.findAll().stream().map(u -> new Profile(u.getUsername(), u.getFullName(), u.getPhone(),
+                u.getEmail(), u.getRole(), u.getCreatedAt(), u.isLocked(), u.isTemporary())).toList();
     }
 
-    public void capNhatHoSo(String tenDangNhap, String hoTen, String soDienThoai, String diaChiEmail,
-            Role vaiTro) throws ValidationException, NotFoundException {
-        User nguoiDung = layTaiKhoanDeSua(tenDangNhap);
-        if (vaiTro == null)
-            throw new ValidationException("Hãy chọn vai trò.");
-        if (nguoiDung.layVaiTro() != vaiTro)
-            kiemTraQuyenSua(nguoiDung);
-        capNhatLienHe(nguoiDung, hoTen, soDienThoai, diaChiEmail);
-        nguoiDung.datVaiTro(vaiTro);
-        khoTaiKhoan.capNhat(nguoiDung);
-        User nguoiDangNhap = phienDangNhap.get();
-        if (nguoiDangNhap.layTenDangNhap().equalsIgnoreCase(nguoiDung.layTenDangNhap())) {
-            nguoiDangNhap.datHoTen(nguoiDung.layHoTen());
-            nguoiDangNhap.datSoDienThoai(nguoiDung.laySoDienThoai());
-            nguoiDangNhap.datEmail(nguoiDung.layEmail());
+    public void updateProfile(String username, String fullName, String phone, String email, Role role)
+            throws ValidationException, NotFoundException {
+        User user = editable(username);
+        if (role == null) throw new ValidationException("Hãy chọn vai trò.");
+        if (user.getRole() != role) checkOther(user);
+        setContact(user, fullName, phone, email);
+        user.setRole(role);
+        users.update(user);
+        User current = session.get();
+        if (current.getUsername().equalsIgnoreCase(user.getUsername())) {
+            current.setFullName(user.getFullName());
+            current.setPhone(user.getPhone());
+            current.setEmail(user.getEmail());
         }
     }
 
-    public void datTrangThaiKhoa(String tenDangNhap, boolean biKhoa)
-            throws NotFoundException, ValidationException {
-        User nguoiDung = layTaiKhoanDeSua(tenDangNhap);
-        kiemTraQuyenSua(nguoiDung);
-        nguoiDung.datTrangThaiKhoa(biKhoa);
-        khoTaiKhoan.capNhat(nguoiDung);
+    public void setLocked(String username, boolean locked) throws NotFoundException, ValidationException {
+        User user = editable(username);
+        checkOther(user);
+        user.setLocked(locked);
+        users.update(user);
     }
 
-    public void datLaiMatKhau(String tenDangNhap, String matKhauTam)
-            throws NotFoundException, ValidationException {
-        User nguoiDung = layTaiKhoanDeSua(tenDangNhap);
-        kiemTraQuyenSua(nguoiDung);
-        luuMatKhauMoi(nguoiDung, matKhauTam, true);
+    public void resetPassword(String username, String temporary) throws NotFoundException, ValidationException {
+        User user = editable(username);
+        checkOther(user);
+        replacePassword(user, temporary, true);
     }
 
-    public User doiMatKhau(String tenDangNhap, String matKhauHienTai, String matKhauMoi)
+    public User changePassword(String username, String current, String replacement)
             throws AuthenticationException, ValidationException {
-        User nguoiDung = kiemTraDangNhap(tenDangNhap, matKhauHienTai).saoChep();
-        luuMatKhauMoi(nguoiDung, matKhauMoi, false);
-        return nguoiDung;
+        User user = verify(username, current).copy();
+        replacePassword(user, replacement, false);
+        return user;
     }
 
-    private void luuMatKhauMoi(User nguoiDung, String matKhau, boolean matKhauTam) throws ValidationException {
-        kiemTraMatKhau(matKhau);
-        if (Passwords.khopMatKhau(matKhau, nguoiDung.layMatKhau()))
+    private void replacePassword(User user, String password, boolean temporary) throws ValidationException {
+        validatePassword(password);
+        if (Passwords.matches(password, user.getPassword()))
             throw new ValidationException("Mật khẩu mới phải khác mật khẩu hiện tại.");
-        nguoiDung.datMatKhau(Passwords.bamMatKhau(matKhau));
-        nguoiDung.datMatKhauTam(matKhauTam);
-        khoTaiKhoan.capNhat(nguoiDung);
+        user.setPassword(Passwords.hash(password));
+        user.setTemporary(temporary);
+        users.update(user);
     }
 
-    public void xoaTaiKhoan(String tenDangNhap) throws NotFoundException, ValidationException {
-        User nguoiDung = layTaiKhoanDeSua(tenDangNhap);
-        kiemTraQuyenSua(nguoiDung);
-        if (daDuocSuDung.test(nguoiDung.layTenDangNhap()))
+    public void deleteUser(String username) throws NotFoundException, ValidationException {
+        User user = editable(username);
+        checkOther(user);
+        if (referenced.test(user.getUsername()))
             throw new ValidationException("Tài khoản đã lập chứng từ. Hãy khóa để giữ lịch sử.");
-        if (!nguoiDung.biKhoa())
-            throw new ValidationException("Hãy khóa tài khoản trước khi xóa.");
-        khoTaiKhoan.xoaTheoMa(nguoiDung.layTenDangNhap());
+        if (!user.isLocked()) throw new ValidationException("Hãy khóa tài khoản trước khi xóa.");
+        users.deleteById(user.getUsername());
     }
 }

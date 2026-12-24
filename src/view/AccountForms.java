@@ -12,142 +12,126 @@ import java.awt.*;
 import java.util.Arrays;
 
 final class AccountForms {
-    private final JPanel cacTruong = new JPanel(new GridLayout(0, 1, 0, 6));
-    private final JPanel noiDung = new JPanel(new BorderLayout(0, 10));
-    private final JPasswordField oMatKhau = UIStyle.taoOMatKhau();
-    private final JPasswordField oXacNhan = UIStyle.taoOMatKhau();
+    private final JPanel fields = new JPanel(new GridLayout(0, 1, 0, 6));
+    private final JPanel body = new JPanel(new BorderLayout(0, 10));
+    private final JPasswordField password = UIStyle.createPasswordField();
+    private final JPasswordField confirm = UIStyle.createPasswordField();
 
     private AccountForms() {
-        cacTruong.setOpaque(false);
-        noiDung.add(cacTruong, BorderLayout.CENTER);
+        fields.setOpaque(false);
+        body.add(fields, BorderLayout.CENTER);
     }
 
-    private void themTruong(String nhan, JComponent duLieuNhap) {
-        JLabel chuThich = new JLabel(nhan);
-        chuThich.setFont(UIStyle.CHU_DAM);
-        chuThich.setLabelFor(duLieuNhap);
-        JPanel dong = new JPanel(new BorderLayout(0, 3));
-        duLieuNhap.setPreferredSize(new Dimension(300, 34));
-        dong.add(chuThich, BorderLayout.NORTH);
-        dong.add(duLieuNhap);
-        cacTruong.add(dong);
+    private void field(String label, JComponent input) {
+        JLabel caption = new JLabel(label);
+        caption.setFont(UIStyle.FONT_BOLD);
+        caption.setLabelFor(input);
+        JPanel row = new JPanel(new BorderLayout(0, 3));
+        input.setPreferredSize(new Dimension(300, 34));
+        row.add(caption, BorderLayout.NORTH);
+        row.add(input);
+        fields.add(row);
     }
 
-    private JTextField themONhap(String nhan, String giaTri) {
-        JTextField oNhap = UIStyle.taoONhap();
-        oNhap.setText(giaTri);
-        themTruong(nhan, oNhap);
-        return oNhap;
+    private JTextField text(String label, String value) {
+        JTextField input = UIStyle.createTextField();
+        input.setText(value);
+        field(label, input);
+        return input;
     }
 
-    private void themOMatKhau(boolean matKhauTam) {
-        themTruong(matKhauTam ? "Mật khẩu tạm *" : "Mật khẩu mới *", oMatKhau);
-        themTruong("Nhập lại mật khẩu *", oXacNhan);
-        JLabel goiY = new JLabel(matKhauTam ? "<html>Dùng 8 đến 128 ký tự. Người nhận phải đổi<br>mật khẩu tạm "
-                                              + "khi đăng nhập.</html>"
-                                            : "Dùng 8 đến 128 ký tự, khác mật khẩu cũ.");
-        goiY.setForeground(UIStyle.MAU_CHU_PHU);
-        noiDung.add(goiY, BorderLayout.SOUTH);
+    private void passwords(boolean temporary) {
+        field(temporary ? "Mật khẩu tạm *" : "Mật khẩu mới *", password);
+        field("Nhập lại mật khẩu *", confirm);
+        JLabel hint = new JLabel(temporary
+                ? "<html>Dùng 8 đến 128 ký tự. Người nhận phải đổi<br>mật khẩu tạm khi đăng nhập.</html>"
+                : "Dùng 8 đến 128 ký tự, khác mật khẩu cũ.");
+        hint.setForeground(UIStyle.TEXT_MUTED);
+        body.add(hint, BorderLayout.SOUTH);
     }
 
-    private String layMatKhauDaXacNhan() throws ValidationException {
-        char[] matKhauLanDau = oMatKhau.getPassword(), matKhauNhapLai = oXacNhan.getPassword();
+    private String checkedPassword() throws ValidationException {
+        char[] first = password.getPassword(), second = confirm.getPassword();
         try {
-            if (!Arrays.equals(matKhauLanDau, matKhauNhapLai))
-                throw new ValidationException("Hai lần nhập mật khẩu chưa khớp.");
-            return new String(matKhauLanDau);
+            if (!Arrays.equals(first, second)) throw new ValidationException("Hai lần nhập mật khẩu chưa khớp.");
+            return new String(first);
         } finally {
-            Arrays.fill(matKhauLanDau, ' ');
-            Arrays.fill(matKhauNhapLai, ' ');
+            Arrays.fill(first, ' ');
+            Arrays.fill(second, ' ');
         }
     }
 
-    @FunctionalInterface
-    private interface Submit {
-        void luu() throws Exception;
-    }
+    @FunctionalInterface private interface Submit { void save() throws Exception; }
 
-    private boolean hienHopThoai(Component khungCha, String tieuDe, String thaoTac, Submit khiLuu) {
-        Rectangle vungHienThi = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        JScrollPane khungCuon = new JScrollPane(noiDung);
-        khungCuon.setBorder(null);
-        khungCuon.getVerticalScrollBar().setUnitIncrement(24);
-        khungCuon.setPreferredSize(new Dimension(Math.min(365, vungHienThi.width - 75),
-                Math.min(noiDung.getPreferredSize().height + 4, Math.max(135, vungHienThi.height - 155))));
-        Object[] luaChon = {thaoTac, "Hủy"};
+    private boolean prompt(Component parent, String title, String action, Submit submit) {
+        Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        JScrollPane scroll = new JScrollPane(body);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(24);
+        scroll.setPreferredSize(new Dimension(Math.min(365, area.width - 75),
+                Math.min(body.getPreferredSize().height + 4, Math.max(135, area.height - 155))));
+        Object[] options = {action, "Hủy"};
         try {
-            while (JOptionPane.showOptionDialog(khungCha, khungCuon, tieuDe, JOptionPane.DEFAULT_OPTION,
-                           JOptionPane.PLAIN_MESSAGE, null, luaChon, thaoTac)
-                    == 0) {
+            while (JOptionPane.showOptionDialog(parent, scroll, title, JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.PLAIN_MESSAGE, null, options, action) == 0) {
                 try {
-                    khiLuu.luu();
+                    submit.save();
                     return true;
-                } catch (Exception loi) {
-                    JOptionPane.showMessageDialog(
-                            khungCha, loi.getMessage(), "Chưa lưu thay đổi", JOptionPane.WARNING_MESSAGE);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(parent, ex.getMessage(), "Chưa lưu thay đổi", JOptionPane.WARNING_MESSAGE);
                 }
             }
             return false;
         } finally {
-            oMatKhau.setText("");
-            oXacNhan.setText("");
+            password.setText("");
+            confirm.setText("");
         }
     }
 
-    static String nhapHoSo(Component khungCha, UserService xuLyTaiKhoan, Profile hoSo, boolean baoVeVaiTro) {
-        boolean taoMoi = hoSo == null;
-        AccountForms bieuMau = new AccountForms();
-        JTextField oTenDangNhap = bieuMau.themONhap("Tên đăng nhập *", taoMoi ? "" : hoSo.tenDangNhap());
-        oTenDangNhap.setEditable(taoMoi);
-        JTextField oHoTen = bieuMau.themONhap("Họ và tên *", taoMoi ? "" : hoSo.hoTen());
-        JTextField oDienThoai = bieuMau.themONhap("Số điện thoại", taoMoi ? "" : hoSo.soDienThoai());
-        JTextField diaChiEmail = bieuMau.themONhap("Email", taoMoi ? "" : hoSo.diaChiEmail());
-        JComboBox<String> chonVaiTro = UIStyle.taoDanhSachChon(new String[] {"Nhân viên", "Quản lý"});
-        chonVaiTro.setSelectedIndex(!taoMoi && hoSo.vaiTro() == Role.ADMIN ? 1 : 0);
-        chonVaiTro.setEnabled(!baoVeVaiTro);
-        bieuMau.themTruong("Vai trò *", chonVaiTro);
-        if (taoMoi)
-            bieuMau.themOMatKhau(true);
-        boolean hopLe = bieuMau.hienHopThoai(
-                khungCha, taoMoi ? "Thêm nhân viên" : "Sửa hồ sơ", taoMoi ? "Tạo tài khoản" : "Lưu", () -> {
-                    Role quyen = chonVaiTro.getSelectedIndex() == 1 ? Role.ADMIN : Role.EMPLOYEE;
-                    if (taoMoi)
-                        xuLyTaiKhoan.taoTaiKhoan(oTenDangNhap.getText(), bieuMau.layMatKhauDaXacNhan(),
-                                oHoTen.getText(), oDienThoai.getText(), diaChiEmail.getText(), quyen);
-                    else
-                        xuLyTaiKhoan.capNhatHoSo(hoSo.tenDangNhap(), oHoTen.getText(), oDienThoai.getText(),
-                                diaChiEmail.getText(), quyen);
-                });
-        return hopLe ? oTenDangNhap.getText().strip() : null;
+    static String edit(Component parent, UserService service, Profile profile, boolean protectRole) {
+        boolean create = profile == null;
+        AccountForms form = new AccountForms();
+        JTextField username = form.text("Tên đăng nhập *", create ? "" : profile.username());
+        username.setEditable(create);
+        JTextField name = form.text("Họ và tên *", create ? "" : profile.fullName());
+        JTextField phone = form.text("Số điện thoại", create ? "" : profile.phone());
+        JTextField email = form.text("Email", create ? "" : profile.email());
+        JComboBox<String> role = UIStyle.createComboBox(new String[]{"Nhân viên", "Quản lý"});
+        role.setSelectedIndex(!create && profile.role() == Role.ADMIN ? 1 : 0);
+        role.setEnabled(!protectRole);
+        form.field("Vai trò *", role);
+        if (create) form.passwords(true);
+        boolean ok = form.prompt(parent, create ? "Thêm nhân viên" : "Sửa hồ sơ", create ? "Tạo tài khoản" : "Lưu", () -> {
+            Role access = role.getSelectedIndex() == 1 ? Role.ADMIN : Role.EMPLOYEE;
+            if (create) service.register(username.getText(), form.checkedPassword(), name.getText(),
+                    phone.getText(), email.getText(), access);
+            else service.updateProfile(profile.username(), name.getText(), phone.getText(), email.getText(), access);
+        });
+        return ok ? username.getText().strip() : null;
     }
 
-    static boolean capLaiMatKhau(Component khungCha, UserService xuLyTaiKhoan, String tenDangNhap) {
-        AccountForms bieuMau = new AccountForms();
-        bieuMau.themOMatKhau(true);
-        return bieuMau.hienHopThoai(khungCha, "Đặt lại mật khẩu cho " + tenDangNhap, "Đặt lại",
-                () -> xuLyTaiKhoan.datLaiMatKhau(tenDangNhap, bieuMau.layMatKhauDaXacNhan()));
+    static boolean reset(Component parent, UserService service, String username) {
+        AccountForms form = new AccountForms();
+        form.passwords(true);
+        return form.prompt(parent, "Đặt lại mật khẩu cho " + username, "Đặt lại", () ->
+                service.resetPassword(username, form.checkedPassword()));
     }
 
-    // Phải đổi mật khẩu tạm trước khi mở màn hình chính.
-    static User doiMatKhau(
-            Component khungCha, UserService xuLyTaiKhoan, String tenDangNhap, String matKhauTam) {
-        AccountForms bieuMau = new AccountForms();
-        JPasswordField oMatKhauCu = UIStyle.taoOMatKhau();
-        if (matKhauTam == null)
-            bieuMau.themTruong("Mật khẩu hiện tại *", oMatKhauCu);
-        bieuMau.themOMatKhau(false);
-        User[] ketQua = new User[1];
+    // A temporary password never opens the main workspace until the replacement is saved.
+    static User change(Component parent, UserService service, String username, String initial) {
+        AccountForms form = new AccountForms();
+        JPasswordField old = UIStyle.createPasswordField();
+        if (initial == null) form.field("Mật khẩu hiện tại *", old);
+        form.passwords(false);
+        User[] result = new User[1];
         try {
-            bieuMau.hienHopThoai(khungCha, matKhauTam == null ? "Đổi mật khẩu" : "Hãy thay mật khẩu tạm",
-                    "Đổi mật khẩu", () -> {
-                        String matKhauHienTai =
-                                matKhauTam != null ? matKhauTam : new String(oMatKhauCu.getPassword());
-                        ketQua[0] = xuLyTaiKhoan.doiMatKhau(
-                                tenDangNhap, matKhauHienTai, bieuMau.layMatKhauDaXacNhan());
-                    });
-            return ketQua[0];
+            form.prompt(parent, initial == null ? "Đổi mật khẩu" : "Hãy thay mật khẩu tạm", "Đổi mật khẩu", () -> {
+                String current = initial != null ? initial : new String(old.getPassword());
+                result[0] = service.changePassword(username, current, form.checkedPassword());
+            });
+            return result[0];
         } finally {
-            oMatKhauCu.setText("");
+            old.setText("");
         }
     }
 }

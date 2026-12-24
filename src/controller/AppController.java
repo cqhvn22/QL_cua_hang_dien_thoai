@@ -8,120 +8,112 @@ import util.DataInitializer;
 import view.MainFrame;
 
 public class AppController {
-    // Kho dữ liệu
-    private final UserRepository khoTaiKhoan;
-    private final ProductRepository khoSanPham;
-    private final CustomerRepository khoKhachHang;
-    private final ImportReceiptRepository khoPhieuNhap;
-    private final InvoiceRepository khoHoaDon;
+    // Repositories
+    private final UserRepository userRepository;
+    private final ProductRepository productRepository;
+    private final CustomerRepository customerRepository;
+    private final ImportReceiptRepository importReceiptRepository;
+    private final InvoiceRepository invoiceRepository;
 
-    // Xử lý nghiệp vụ
-    private final UserService xuLyTaiKhoan;
-    private final ProductService xuLySanPham;
-    private final CustomerService xuLyKhachHang;
-    private final ImportService xuLyNhapHang;
-    private final SalesService xuLyBanHang;
-    private final StatisticsService xuLyThongKe;
+    // Services
+    private final UserService userService;
+    private final ProductService productService;
+    private final CustomerService customerService;
+    private final ImportService importService;
+    private final SalesService salesService;
+    private final StatisticsService statisticsService;
 
-    // Phiên đăng nhập
-    private User nguoiDangNhap;
-    private MainFrame cuaSoChinh;
+    // Current Session
+    private User currentUser;
+    private MainFrame mainFrame;
 
     public AppController() {
-        util.FileIOUtil.phucHoiDuLieu();
-        boolean lanChayDau = util.DataInitializer.laCuaHangMoi();
-        this.khoTaiKhoan = new UserRepository();
-        this.khoSanPham = new ProductRepository();
-        this.khoKhachHang = new CustomerRepository();
-        this.khoPhieuNhap = new ImportReceiptRepository();
-        this.khoHoaDon = new InvoiceRepository();
+        util.FileIOUtil.recover();
+        boolean firstRun = util.DataInitializer.isNewStore();
+        this.userRepository = new UserRepository();
+        this.productRepository = new ProductRepository();
+        this.customerRepository = new CustomerRepository();
+        this.importReceiptRepository = new ImportReceiptRepository();
+        this.invoiceRepository = new InvoiceRepository();
 
-        if (lanChayDau)
-            DataInitializer.taoDuLieuMau(khoTaiKhoan, khoSanPham, khoKhachHang, khoPhieuNhap, khoHoaDon);
+        // Seed data if first run
+        if (firstRun) DataInitializer.initializeSampleData(
+                userRepository, productRepository, customerRepository, importReceiptRepository, invoiceRepository
+        );
 
-        this.xuLyTaiKhoan = new UserService(khoTaiKhoan, this::layNguoiDangNhap, this::daLapChungTu);
-        this.xuLySanPham = new ProductService(khoSanPham, this::laQuanLy,
-                ma
-                -> khoHoaDon.layTatCa()
-                                .stream()
-                                .flatMap(hoaDon -> hoaDon.layChiTiet().stream())
-                                .anyMatch(dongBan -> ma.equalsIgnoreCase(dongBan.layMaSanPham()))
-                        || khoPhieuNhap.layTatCa()
-                                .stream()
-                                .flatMap(phieuNhap -> phieuNhap.layChiTiet().stream())
-                                .anyMatch(dongNhap -> ma.equalsIgnoreCase(dongNhap.layMaSanPham())));
-        this.xuLyKhachHang = new CustomerService(khoKhachHang, this::laQuanLy,
-                ma
-                -> khoHoaDon.layTatCa().stream().anyMatch(
-                        hoaDon -> ma.equalsIgnoreCase(hoaDon.layMaKhachHang())));
-        this.xuLyNhapHang = new ImportService(khoPhieuNhap, xuLySanPham);
-        this.xuLyBanHang = new SalesService(khoHoaDon, xuLySanPham);
-        this.xuLyThongKe =
-                new StatisticsService(xuLySanPham, xuLyBanHang, xuLyNhapHang, xuLyKhachHang, this::laQuanLy);
+        // Initialize services
+        this.userService = new UserService(userRepository, this::getCurrentUser, this::hasDocuments);
+        this.productService = new ProductService(productRepository, this::isAdmin, id ->
+                invoiceRepository.findAll().stream().flatMap(i -> i.getDetails().stream()).anyMatch(d -> id.equalsIgnoreCase(d.getProductId()))
+                || importReceiptRepository.findAll().stream().flatMap(i -> i.getDetails().stream()).anyMatch(d -> id.equalsIgnoreCase(d.getProductId())));
+        this.customerService = new CustomerService(customerRepository, this::isAdmin, id ->
+                invoiceRepository.findAll().stream().anyMatch(i -> id.equalsIgnoreCase(i.getCustomerId())));
+        this.importService = new ImportService(importReceiptRepository, productService);
+        this.salesService = new SalesService(invoiceRepository, productService);
+        this.statisticsService = new StatisticsService(productService, salesService, importService, customerService, this::isAdmin);
     }
 
-    public void datCuaSoChinh(MainFrame cuaSoChinh) {
-        this.cuaSoChinh = cuaSoChinh;
+    public void setMainFrame(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
     }
 
-    public MainFrame layCuaSoChinh() {
-        return cuaSoChinh;
+    public MainFrame getMainFrame() {
+        return mainFrame;
     }
 
-    public User layNguoiDangNhap() {
-        return nguoiDangNhap;
+    public User getCurrentUser() {
+        return currentUser;
     }
 
-    public void datNguoiDangNhap(User nguoiDangNhap) {
-        this.nguoiDangNhap = nguoiDangNhap;
+    public void setCurrentUser(User currentUser) {
+        this.currentUser = currentUser;
     }
 
-    public boolean laQuanLy() {
-        return nguoiDangNhap != null && nguoiDangNhap.layVaiTro() == Role.ADMIN;
+    public boolean isAdmin() {
+        return currentUser != null && currentUser.getRole() == Role.ADMIN;
     }
 
-    public void khiDangNhapThanhCong(User nguoiDung) {
-        this.nguoiDangNhap = nguoiDung;
-        if (cuaSoChinh != null) {
-            cuaSoChinh.khiDangNhapThanhCong(nguoiDung);
+    public void onLoginSuccess(User user) {
+        this.currentUser = user;
+        if (mainFrame != null) {
+            mainFrame.onLoginSuccess(user);
         }
     }
 
-    public void dangXuat() {
-        this.nguoiDangNhap = null;
-        if (cuaSoChinh != null) {
-            cuaSoChinh.hienManHinh("LOGIN");
+    public void onLogout() {
+        this.currentUser = null;
+        if (mainFrame != null) {
+            mainFrame.showCard("LOGIN");
         }
     }
 
-    private boolean daLapChungTu(String tenDangNhap) {
-        return khoHoaDon.layTatCa().stream().anyMatch(
-                       hoaDon -> tenDangNhap.equalsIgnoreCase(hoaDon.layTenDangNhapThuNgan()))
-                || khoPhieuNhap.layTatCa().stream().anyMatch(
-                        phieuNhap -> tenDangNhap.equalsIgnoreCase(phieuNhap.layNguoiLap()));
+    private boolean hasDocuments(String username) {
+        return invoiceRepository.findAll().stream().anyMatch(i -> username.equalsIgnoreCase(i.getSellerUsername()))
+                || importReceiptRepository.findAll().stream().anyMatch(r -> username.equalsIgnoreCase(r.getCreatedBy()));
     }
 
-    public UserService layDichVuTaiKhoan() {
-        return xuLyTaiKhoan;
+    // Service getters
+    public UserService getUserService() {
+        return userService;
     }
 
-    public ProductService layDichVuSanPham() {
-        return xuLySanPham;
+    public ProductService getProductService() {
+        return productService;
     }
 
-    public CustomerService layDichVuKhachHang() {
-        return xuLyKhachHang;
+    public CustomerService getCustomerService() {
+        return customerService;
     }
 
-    public ImportService layDichVuNhapHang() {
-        return xuLyNhapHang;
+    public ImportService getImportService() {
+        return importService;
     }
 
-    public SalesService layDichVuBanHang() {
-        return xuLyBanHang;
+    public SalesService getSalesService() {
+        return salesService;
     }
 
-    public StatisticsService layDichVuThongKe() {
-        return xuLyThongKe;
+    public StatisticsService getStatisticsService() {
+        return statisticsService;
     }
 }

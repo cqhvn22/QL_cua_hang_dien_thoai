@@ -1,123 +1,88 @@
 package model;
 
-import java.io.*;
+import java.io.Serializable;
 
 public class Product implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String maSanPham;
-    private String ten;
-    private String hang;
-    private double giaBan; // Giá bán
-    private double giaVon; // Giá vốn nhập
-    private int soLuongTon; // Tồn kho
-    private String moTa;
+    private String id;
+    private String name;
+    private String brand;
+    private double price;       // Giá bán
+    private double costPrice;   // Giá vốn nhập
+    private int stockQuantity;  // Tồn kho
+    private String description;
 
     public Product() {}
 
-    public Product(String maSanPham, String ten, String hang, double giaBan, double giaVon, int soLuongTon,
-            String moTa) {
-        this.maSanPham = maSanPham;
-        this.ten = ten;
-        this.hang = hang;
-        this.giaBan = giaBan;
-        this.giaVon = giaVon;
-        this.soLuongTon = soLuongTon;
-        this.moTa = moTa;
+    public Product(String id, String name, String brand, double price, double costPrice, int stockQuantity, String description) {
+        this.id = id;
+        this.name = name;
+        this.brand = brand;
+        this.price = price;
+        this.costPrice = costPrice;
+        this.stockQuantity = stockQuantity;
+        this.description = description;
     }
 
-    public String layMa() {
-        return maSanPham;
+    public String getId() {
+        return id;
     }
 
-    public void datMa(String maSanPham) {
-        this.maSanPham = maSanPham;
+    public void setId(String id) {
+        this.id = id;
     }
 
-    public String layTen() {
-        return ten;
+    public String getName() {
+        return name;
     }
 
-    public void datTen(String ten) {
-        this.ten = ten;
+    public void setName(String name) {
+        this.name = name;
     }
 
-    public String layHang() {
-        return hang;
+    public String getBrand() {
+        return brand;
     }
 
-    public void datHang(String hang) {
-        this.hang = hang;
+    public void setBrand(String brand) {
+        this.brand = brand;
     }
 
-    public double layGiaBan() {
-        return giaBan;
+    public double getPrice() {
+        return price;
     }
 
-    public void datGiaBan(double giaBan) {
-        this.giaBan = giaBan;
+    public void setPrice(double price) {
+        this.price = price;
     }
 
-    public double layGiaVon() {
-        return giaVon;
+    public double getCostPrice() {
+        return costPrice;
     }
 
-    public void datGiaVon(double giaVon) {
-        this.giaVon = giaVon;
+    public void setCostPrice(double costPrice) {
+        this.costPrice = costPrice;
     }
 
-    public int laySoLuongTon() {
-        return soLuongTon;
+    public int getStockQuantity() {
+        return stockQuantity;
     }
 
-    public void datSoLuongTon(int soLuongTon) {
-        this.soLuongTon = soLuongTon;
+    public void setStockQuantity(int stockQuantity) {
+        this.stockQuantity = stockQuantity;
     }
 
-    public String layMoTa() {
-        return moTa;
+    public String getDescription() {
+        return description;
     }
 
-    public void datMoTa(String moTa) {
-        this.moTa = moTa;
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     @Override
     public String toString() {
-        return "[" + maSanPham + "] " + ten + " (" + hang + ") - " + soLuongTon + " chiếc";
-    }
-
-    // Dùng tên cũ trong tệp .dat để đọc được dữ liệu của các bản trước.
-    private static final ObjectStreamField[] serialPersistentFields = {
-            new ObjectStreamField("id", String.class),
-            new ObjectStreamField("name", String.class),
-            new ObjectStreamField("brand", String.class),
-            new ObjectStreamField("price", double.class),
-            new ObjectStreamField("costPrice", double.class),
-            new ObjectStreamField("stockQuantity", int.class),
-            new ObjectStreamField("description", String.class),
-    };
-
-    private void writeObject(ObjectOutputStream luongGhi) throws IOException {
-        ObjectOutputStream.PutField duLieu = luongGhi.putFields();
-        duLieu.put("id", maSanPham);
-        duLieu.put("name", ten);
-        duLieu.put("brand", hang);
-        duLieu.put("price", giaBan);
-        duLieu.put("costPrice", giaVon);
-        duLieu.put("stockQuantity", soLuongTon);
-        duLieu.put("description", moTa);
-        luongGhi.writeFields();
-    }
-
-    private void readObject(ObjectInputStream luongDoc) throws IOException, ClassNotFoundException {
-        ObjectInputStream.GetField duLieu = luongDoc.readFields();
-        maSanPham = (String) duLieu.get("id", null);
-        ten = (String) duLieu.get("name", null);
-        hang = (String) duLieu.get("brand", null);
-        giaBan = duLieu.get("price", 0.0);
-        giaVon = duLieu.get("costPrice", 0.0);
-        soLuongTon = duLieu.get("stockQuantity", 0);
-        moTa = (String) duLieu.get("description", null);
+        return "[" + id + "] " + name + " (" + brand + ") - " + stockQuantity + " chiếc";
     }
 }

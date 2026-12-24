@@ -7,58 +7,59 @@ import javax.swing.*;
 import java.awt.*;
 
 public class MainFrame extends JFrame {
-    private final AppController dieuKhien;
+    private final AppController appController;
 
-    private CardLayout boCucChinh;
-    private JPanel khungChinh;
+    private CardLayout rootCardLayout;
+    private JPanel rootPanel;
 
-    private LoginPanel trangDangNhap;
-    private MainLayout giaoDienChinh;
+    private LoginPanel loginPanel;
+    private MainLayout mainLayout;
 
-    public MainFrame(AppController dieuKhien) {
-        this.dieuKhien = dieuKhien;
-        this.dieuKhien.datCuaSoChinh(this);
-        taoGiaoDien();
+    public MainFrame(AppController appController) {
+        this.appController = appController;
+        this.appController.setMainFrame(this);
+        initComponents();
     }
 
-    private void taoGiaoDien() {
+    private void initComponents() {
         setTitle("Hệ Thống Quản Lý Cửa Hàng Điện Thoại - TechStore");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        Rectangle vungHienThi = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        setSize(Math.min(vungHienThi.width, 1360), Math.min(vungHienThi.height, 850));
-        setMinimumSize(new Dimension(Math.min(355, vungHienThi.width), Math.min(320, vungHienThi.height)));
+        Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(area.width, 1360), Math.min(area.height, 850));
+        setMinimumSize(new Dimension(Math.min(355,area.width), Math.min(320,area.height)));
         setLocationRelativeTo(null);
 
-        // Chuyển giữa trang đăng nhập và màn hình chính.
-        boCucChinh = new CardLayout();
-        khungChinh = new JPanel(boCucChinh);
+        // Root CardLayout (Login -> Main App Layout)
+        rootCardLayout = new CardLayout();
+        rootPanel = new JPanel(rootCardLayout);
 
-        trangDangNhap = new LoginPanel(dieuKhien);
-        giaoDienChinh = new MainLayout(dieuKhien);
+        loginPanel = new LoginPanel(appController);
+        mainLayout = new MainLayout(appController);
 
-        khungChinh.add(trangDangNhap, "LOGIN");
-        khungChinh.add(giaoDienChinh, "MAIN");
+        rootPanel.add(loginPanel, "LOGIN");
+        rootPanel.add(mainLayout, "MAIN");
 
-        setContentPane(khungChinh);
+        setContentPane(rootPanel);
 
-        hienManHinh("LOGIN");
+        // Show login by default
+        showCard("LOGIN");
     }
 
-    public void hienManHinh(String tenTrang) {
-        if ("LOGIN".equalsIgnoreCase(tenTrang)) {
-            trangDangNhap.xoaThongTinNhap();
-            if (giaoDienChinh.isVisible()) {
-                khungChinh.remove(giaoDienChinh);
-                giaoDienChinh = new MainLayout(dieuKhien);
-                khungChinh.add(giaoDienChinh, "MAIN");
-                khungChinh.revalidate();
+    public void showCard(String cardName) {
+        if ("LOGIN".equalsIgnoreCase(cardName)) {
+            loginPanel.clearFields();
+            if (mainLayout.isVisible()) {
+                rootPanel.remove(mainLayout);
+                mainLayout = new MainLayout(appController);
+                rootPanel.add(mainLayout, "MAIN");
+                rootPanel.revalidate();
             }
         }
-        boCucChinh.show(khungChinh, tenTrang);
+        rootCardLayout.show(rootPanel, cardName);
     }
 
-    public void khiDangNhapThanhCong(User nguoiDung) {
-        giaoDienChinh.capNhatNguoiDung(nguoiDung);
-        boCucChinh.show(khungChinh, "MAIN");
+    public void onLoginSuccess(User user) {
+        mainLayout.updateSessionUser(user);
+        rootCardLayout.show(rootPanel, "MAIN");
     }
 }

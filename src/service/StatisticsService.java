@@ -10,136 +10,135 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public class StatisticsService {
-    private final java.util.function.BooleanSupplier laQuanLy;
+    private final java.util.function.BooleanSupplier admin;
 
-    private void yeuCauQuyenQuanLy() {
-        if (!laQuanLy.getAsBoolean())
-            throw new SecurityException("Chỉ quản lý được xem thống kê doanh thu.");
+    private void requireAdmin() {
+        if (!admin.getAsBoolean()) throw new SecurityException("Chỉ quản lý được xem thống kê doanh thu.");
     }
 
-    private final ProductService xuLySanPham;
-    private final SalesService xuLyBanHang;
-    private final ImportService xuLyNhapHang;
-    private final CustomerService xuLyKhachHang;
+    private final ProductService productService;
+    private final SalesService salesService;
+    private final ImportService importService;
+    private final CustomerService customerService;
 
-    public StatisticsService(ProductService xuLySanPham, SalesService xuLyBanHang, ImportService xuLyNhapHang,
-            CustomerService xuLyKhachHang, java.util.function.BooleanSupplier laQuanLy) {
-        this.laQuanLy = laQuanLy;
-        this.xuLySanPham = xuLySanPham;
-        this.xuLyBanHang = xuLyBanHang;
-        this.xuLyNhapHang = xuLyNhapHang;
-        this.xuLyKhachHang = xuLyKhachHang;
+    public StatisticsService(ProductService productService, SalesService salesService,
+                             ImportService importService, CustomerService customerService, java.util.function.BooleanSupplier admin) {
+        this.admin = admin;
+        this.productService = productService;
+        this.salesService = salesService;
+        this.importService = importService;
+        this.customerService = customerService;
     }
 
-    public double tinhTongDoanhThu() {
-        yeuCauQuyenQuanLy();
-        return xuLyBanHang.layDanhSachHoaDon().stream().mapToDouble(Invoice::layTienPhaiTra).sum();
-    }
-
-    public int demHoaDon() {
-        yeuCauQuyenQuanLy();
-        return xuLyBanHang.layDanhSachHoaDon().size();
-    }
-
-    public int demSanPham() {
-        return xuLySanPham.layDanhSachSanPham().size();
-    }
-
-    public int demKhachHang() {
-        return xuLyKhachHang.layDanhSachKhachHang().size();
-    }
-
-    public int demSanPhamSapHet(int nguong) {
-        return xuLySanPham.laySanPhamSapHet(nguong).size();
-    }
-
-    public double tinhDoanhThuTheoNgay(LocalDate tuNgay, LocalDate denNgay) {
-        yeuCauQuyenQuanLy();
-        return xuLyBanHang.layDanhSachHoaDon()
-                .stream()
-                .filter(hoaDon -> {
-                    LocalDate ngay = hoaDon.layNgayLap().toLocalDate();
-                    boolean sauNgayBatDau = tuNgay == null || !ngay.isBefore(tuNgay);
-                    boolean truocNgayKetThuc = denNgay == null || !ngay.isAfter(denNgay);
-                    return sauNgayBatDau && truocNgayKetThuc;
-                })
-                .mapToDouble(Invoice::layTienPhaiTra)
+    public double getTotalRevenue() {
+        requireAdmin();
+        return salesService.getAllInvoices().stream()
+                .mapToDouble(Invoice::getFinalAmount)
                 .sum();
     }
 
-    public List<Invoice> layHoaDonTheoNgay(LocalDate tuNgay, LocalDate denNgay) {
-        yeuCauQuyenQuanLy();
-        return xuLyBanHang.layDanhSachHoaDon()
-                .stream()
-                .filter(hoaDon -> {
-                    LocalDate ngay = hoaDon.layNgayLap().toLocalDate();
-                    boolean sauNgayBatDau = tuNgay == null || !ngay.isBefore(tuNgay);
-                    boolean truocNgayKetThuc = denNgay == null || !ngay.isAfter(denNgay);
-                    return sauNgayBatDau && truocNgayKetThuc;
+    public int getTotalInvoicesCount() {
+        requireAdmin();
+        return salesService.getAllInvoices().size();
+    }
+
+    public int getTotalProductsCount() {
+        return productService.getAllProducts().size();
+    }
+
+    public int getTotalCustomersCount() {
+        return customerService.getAllCustomers().size();
+    }
+
+    public int getLowStockCount(int threshold) {
+        return productService.getLowStockProducts(threshold).size();
+    }
+
+    public double getRevenueBetween(LocalDate fromDate, LocalDate toDate) {
+        requireAdmin();
+        return salesService.getAllInvoices().stream()
+                .filter(inv -> {
+                    LocalDate d = inv.getInvoiceDate().toLocalDate();
+                    boolean afterFrom = fromDate == null || !d.isBefore(fromDate);
+                    boolean beforeTo = toDate == null || !d.isAfter(toDate);
+                    return afterFrom && beforeTo;
                 })
-                .sorted((hoaDon1, hoaDon2) -> hoaDon2.layNgayLap().compareTo(hoaDon1.layNgayLap()))
+                .mapToDouble(Invoice::getFinalAmount)
+                .sum();
+    }
+
+    public List<Invoice> getInvoicesBetween(LocalDate fromDate, LocalDate toDate) {
+        requireAdmin();
+        return salesService.getAllInvoices().stream()
+                .filter(inv -> {
+                    LocalDate d = inv.getInvoiceDate().toLocalDate();
+                    boolean afterFrom = fromDate == null || !d.isBefore(fromDate);
+                    boolean beforeTo = toDate == null || !d.isAfter(toDate);
+                    return afterFrom && beforeTo;
+                })
+                .sorted((a, b) -> b.getInvoiceDate().compareTo(a.getInvoiceDate()))
                 .collect(Collectors.toList());
     }
 
     public static class TopProductItem {
-        private final String maSanPham;
-        private final String tenSanPham;
-        private final int tongDaBan;
-        private final double tongDoanhThu;
+        private final String productId;
+        private final String productName;
+        private final int totalSold;
+        private final double totalRevenue;
 
-        public TopProductItem(String maSanPham, String tenSanPham, int tongDaBan, double tongDoanhThu) {
-            this.maSanPham = maSanPham;
-            this.tenSanPham = tenSanPham;
-            this.tongDaBan = tongDaBan;
-            this.tongDoanhThu = tongDoanhThu;
+        public TopProductItem(String productId, String productName, int totalSold, double totalRevenue) {
+            this.productId = productId;
+            this.productName = productName;
+            this.totalSold = totalSold;
+            this.totalRevenue = totalRevenue;
         }
 
-        public String layMaSanPham() {
-            return maSanPham;
+        public String getProductId() {
+            return productId;
         }
 
-        public String layTenSanPham() {
-            return tenSanPham;
+        public String getProductName() {
+            return productName;
         }
 
-        public int layTongDaBan() {
-            return tongDaBan;
+        public int getTotalSold() {
+            return totalSold;
         }
 
-        public double layTongDoanhThu() {
-            return tongDoanhThu;
+        public double getTotalRevenue() {
+            return totalRevenue;
         }
     }
 
-    public List<TopProductItem> laySanPhamBanChay(int gioiHan) {
-        yeuCauQuyenQuanLy();
-        return laySanPhamBanChay(xuLyBanHang.layDanhSachHoaDon(), gioiHan);
+    public List<TopProductItem> getTopSellingProducts(int limit) {
+        requireAdmin();
+        return getTopSellingProducts(salesService.getAllInvoices(), limit);
     }
 
-    public List<TopProductItem> laySanPhamBanChay(List<Invoice> dsHoaDon, int gioiHan) {
-        yeuCauQuyenQuanLy();
-        Map<String, TopProductItem> thongKeTheoMa = new HashMap<>();
+    public List<TopProductItem> getTopSellingProducts(List<Invoice> invoices, int limit) {
+        requireAdmin();
+        Map<String, TopProductItem> statsMap = new HashMap<>();
 
-        for (Invoice hoaDon : dsHoaDon) {
-            for (InvoiceDetail dongHang : hoaDon.layChiTiet()) {
-                thongKeTheoMa.compute(dongHang.layMaSanPham(), (maSanPham, daBan) -> {
-                    if (daBan == null) {
-                        return new TopProductItem(dongHang.layMaSanPham(), dongHang.layTenSanPham(),
-                                dongHang.laySoLuong(), dongHang.layThanhTien());
+        for (Invoice inv : invoices) {
+            for (InvoiceDetail d : inv.getDetails()) {
+                statsMap.compute(d.getProductId(), (k, v) -> {
+                    if (v == null) {
+                        return new TopProductItem(d.getProductId(), d.getProductName(), d.getQuantity(), d.getTotalAmount());
                     } else {
-                        return new TopProductItem(dongHang.layMaSanPham(), dongHang.layTenSanPham(),
-                                daBan.layTongDaBan() + dongHang.laySoLuong(),
-                                daBan.layTongDoanhThu() + dongHang.layThanhTien());
+                        return new TopProductItem(
+                                d.getProductId(),
+                                d.getProductName(),
+                                v.getTotalSold() + d.getQuantity(),
+                                v.getTotalRevenue() + d.getTotalAmount()
+                        );
                     }
                 });
             }
         }
 
-        return thongKeTheoMa.values()
-                .stream()
-                .sorted((hangBanChay1, hangBanChay2)
-                                -> Integer.compare(hangBanChay2.layTongDaBan(), hangBanChay1.layTongDaBan()))
-                .limit(gioiHan)
+        return statsMap.values().stream()
+                .sorted((a, b) -> Integer.compare(b.getTotalSold(), a.getTotalSold()))
+                .limit(limit)
                 .collect(Collectors.toList());
     }
 }

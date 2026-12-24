@@ -7,20 +7,20 @@ public enum Role implements Serializable {
     EMPLOYEE("Nhân viên");
 
     private static final long serialVersionUID = 1L;
-    private final String tenHienThi;
+    private final String displayName;
 
-    Role(String tenHienThi) {
-        this.tenHienThi = tenHienThi;
+    Role(String displayName) {
+        this.displayName = displayName;
     }
 
-    public String layTenHienThi() {
-        return tenHienThi;
+    public String getDisplayName() {
+        return displayName;
     }
 
-    public static Role tuChuoi(String noiDung) {
-        for (Role vaiTro : Role.values()) {
-            if (vaiTro.name().equalsIgnoreCase(noiDung) || vaiTro.layTenHienThi().equalsIgnoreCase(noiDung)) {
-                return vaiTro;
+    public static Role fromString(String text) {
+        for (Role r : Role.values()) {
+            if (r.name().equalsIgnoreCase(text) || r.getDisplayName().equalsIgnoreCase(text)) {
+                return r;
             }
         }
         return EMPLOYEE;

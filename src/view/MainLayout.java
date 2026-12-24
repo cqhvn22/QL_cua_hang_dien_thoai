@@ -9,241 +9,194 @@ import java.awt.*;
 import java.util.*;
 
 public class MainLayout extends JPanel {
-    private final AppController dieuKhien;
-    private final JLabel nhanNguoiDung = new JLabel();
-    private final JLabel nhanVaiTro = new JLabel();
-    private final CardLayout boCucTrang = new CardLayout();
-    private final JPanel khungNoiDung = new JPanel(boCucTrang);
-    private final JPanel thanhBen = new JPanel();
-    private final JLabel nhanThuongHieu = new JLabel("TECHSTORE");
-    private final JComboBox<String> danhMuc = new JComboBox<>();
-    private final DashboardPanel trangTongQuan;
-    private final ProductPanel trangSanPham;
-    private final CustomerPanel trangKhachHang;
-    private final ImportPanel trangNhapHang;
-    private final SalesPanel trangBanHang;
-    private final StatisticsPanel trangThongKe;
-    private final StaffPanel trangNhanVien;
-    private final Map<String, JButton> cacNutChuyenTrang = new LinkedHashMap<>();
-    private final String[] dsTen = {
-            "DASHBOARD", "PRODUCT", "CUSTOMER", "IMPORT", "SALES", "STATISTICS", "STAFF"};
-    private final String[] cacTieuDe = {
-            "Tổng quan", "Sản phẩm", "Khách hàng", "Nhập hàng", "Bán hàng", "Thống kê", "Nhân viên"};
-    private String trangHienTai = "DASHBOARD";
-    private boolean dangCapNhat;
+    private final AppController appController;
+    private final JLabel lblUserInfo = new JLabel();
+    private final JLabel lblUserRole = new JLabel();
+    private final CardLayout contentCardLayout = new CardLayout();
+    private final JPanel contentPanel = new JPanel(contentCardLayout);
+    private final JPanel sidebar = new JPanel();
+    private final JLabel brand = new JLabel("TECHSTORE");
+    private final JComboBox<String> menu = new JComboBox<>();
+    private final DashboardPanel dashboardPanel;
+    private final ProductPanel productPanel;
+    private final CustomerPanel customerPanel;
+    private final ImportPanel importPanel;
+    private final SalesPanel salesPanel;
+    private final StatisticsPanel statisticsPanel;
+    private final StaffPanel staffPanel;
+    private final Map<String,JButton> navButtons = new LinkedHashMap<>();
+    private final String[] names = {"DASHBOARD","PRODUCT","CUSTOMER","IMPORT","SALES","STATISTICS","STAFF"};
+    private final String[] titles = {"Tổng quan","Sản phẩm","Khách hàng","Nhập hàng","Bán hàng","Thống kê","Nhân viên"};
+    private String currentCard = "DASHBOARD";
+    private boolean updating;
 
-    public MainLayout(AppController dieuKhien) {
+    public MainLayout(AppController app) {
         super(new BorderLayout());
-        this.dieuKhien = dieuKhien;
-        trangTongQuan = new DashboardPanel(dieuKhien);
-        trangSanPham = new ProductPanel(dieuKhien);
-        trangKhachHang = new CustomerPanel(dieuKhien);
-        trangNhapHang = new ImportPanel(dieuKhien);
-        trangBanHang = new SalesPanel(dieuKhien);
-        trangThongKe = new StatisticsPanel(dieuKhien);
-        trangNhanVien = new StaffPanel(dieuKhien, this::capNhatTieuDe, tenDangNhap -> {
-            chuyenTrang("STATISTICS");
-            trangThongKe.locTheoThuNgan(tenDangNhap);
+        appController = app;
+        dashboardPanel = new DashboardPanel(app);
+        productPanel = new ProductPanel(app);
+        customerPanel = new CustomerPanel(app);
+        importPanel = new ImportPanel(app);
+        salesPanel = new SalesPanel(app);
+        statisticsPanel = new StatisticsPanel(app);
+        staffPanel = new StaffPanel(app, this::refreshHeader, username -> {
+            showContentCard("STATISTICS");
+            statisticsPanel.showSeller(username);
         });
-        khungNoiDung.add(Page.taoVungCuon(trangTongQuan, 880, 630, 1010), dsTen[0]);
-        khungNoiDung.add(Page.taoVungCuon(trangSanPham, 850, 660, 1020), dsTen[1]);
-        khungNoiDung.add(Page.taoVungCuon(trangKhachHang, 850, 580, 890), dsTen[2]);
-        khungNoiDung.add(Page.taoVungCuon(trangNhapHang, 800, 568, 800), dsTen[3]);
-        khungNoiDung.add(Page.taoVungCuon(trangBanHang, 890, 657, 1330), dsTen[4]);
-        khungNoiDung.add(Page.taoVungCuon(trangThongKe, 880, 745, 1390), dsTen[5]);
-        khungNoiDung.add(Page.taoVungCuon(trangNhanVien, 870, 580, 740), dsTen[6]);
-        add(khungNoiDung);
-        add(taoThanhTieuDe(), BorderLayout.NORTH);
-        thanhBen.setLayout(new BoxLayout(thanhBen, BoxLayout.Y_AXIS));
-        thanhBen.setBorder(new EmptyBorder(20, 12, 14, 12));
-        thanhBen.setPreferredSize(new Dimension(186, 0));
-        thanhBen.setBackground(UIStyle.NEN_THANH_BEN);
-        for (int chiSo = 0; chiSo < dsTen.length; chiSo++) {
-            String maTrang = dsTen[chiSo];
-            JButton nut = UIStyle.taoNut(
-                    cacTieuDe[chiSo], UIStyle.NEN_THANH_BEN, new Color(44, 68, 100), UIStyle.CHU_THANH_BEN);
-            nut.setHorizontalAlignment(SwingConstants.LEFT);
-            nut.setAlignmentX(LEFT_ALIGNMENT);
-            nut.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-            nut.setIcon(new NavIcon(chiSo));
-            nut.setIconTextGap(13);
-            nut.addActionListener(suKien -> chuyenTrang(maTrang));
-            cacNutChuyenTrang.put(maTrang, nut);
-            thanhBen.add(nut);
-            thanhBen.add(Box.createVerticalStrut(6));
+        contentPanel.add(Page.wrap(dashboardPanel, 880, 630, 1010), names[0]);
+        contentPanel.add(Page.wrap(productPanel, 850, 660, 1020), names[1]);
+        contentPanel.add(Page.wrap(customerPanel, 850, 580, 890), names[2]);
+        contentPanel.add(Page.wrap(importPanel, 800, 568, 800), names[3]);
+        contentPanel.add(Page.wrap(salesPanel, 890, 657, 1330), names[4]);
+        contentPanel.add(Page.wrap(statisticsPanel, 880, 745, 1390), names[5]);
+        contentPanel.add(Page.wrap(staffPanel, 870, 580, 740), names[6]);
+        add(contentPanel);
+        add(header(), BorderLayout.NORTH);
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBorder(new EmptyBorder(20,12,14,12));
+        sidebar.setPreferredSize(new Dimension(186,0));
+        sidebar.setBackground(UIStyle.SIDEBAR_BG);
+        for (int i=0; i<names.length; i++) {
+            String key = names[i];
+            JButton button = UIStyle.createStyledButton(titles[i], UIStyle.SIDEBAR_BG,
+                    new Color(44,68,100), UIStyle.SIDEBAR_TEXT);
+            button.setHorizontalAlignment(SwingConstants.LEFT);
+            button.setAlignmentX(LEFT_ALIGNMENT);
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE,44));
+            button.setIcon(new NavIcon(i));
+            button.setIconTextGap(13);
+            button.addActionListener(e -> showContentCard(key));
+            navButtons.put(key, button);
+            sidebar.add(button);
+            sidebar.add(Box.createVerticalStrut(6));
         }
-        thanhBen.add(Box.createVerticalGlue());
-        add(thanhBen, BorderLayout.WEST);
-        danhMuc.addActionListener(suKien -> {
-            if (!dangCapNhat && danhMuc.getSelectedIndex() >= 0)
-                chuyenTrang(dsTen[danhMuc.getSelectedIndex()]);
+        sidebar.add(Box.createVerticalGlue());
+        add(sidebar, BorderLayout.WEST);
+        menu.addActionListener(e -> {
+            if (!updating && menu.getSelectedIndex() >= 0) showContentCard(names[menu.getSelectedIndex()]);
         });
     }
 
-    private JPanel taoThanhTieuDe() {
-        JPanel thanhTren = new JPanel(new BorderLayout(8, 0));
-        thanhTren.setBackground(Color.WHITE);
-        thanhTren.setBorder(new EmptyBorder(10, 16, 10, 16));
-        nhanThuongHieu.setFont(UIStyle.CHU_TIEU_DE);
-        nhanThuongHieu.setForeground(UIStyle.MAU_CHINH);
-        JPanel dauThanh = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        dauThanh.setOpaque(false);
-        danhMuc.setFont(UIStyle.CHU_DAM);
-        danhMuc.setPreferredSize(new Dimension(154, 34));
-        dauThanh.add(nhanThuongHieu);
-        dauThanh.add(danhMuc);
-        thanhTren.add(dauThanh, BorderLayout.WEST);
-        JPanel cuoiThanh = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        cuoiThanh.setOpaque(false);
-        nhanNguoiDung.setFont(UIStyle.CHU_DAM);
-        nhanVaiTro.setForeground(UIStyle.MAU_CHINH);
-        JButton nutTaiKhoan = UIStyle.taoNutPhu("Tài khoản");
-        JPopupMenu cacThaoTac = new JPopupMenu();
-        cacThaoTac.add("Đổi mật khẩu").addActionListener(suKien -> doiMatKhauCaNhan());
-        cacThaoTac.addSeparator();
-        JMenuItem mucDangXuat = cacThaoTac.add("Đăng xuất");
-        nutTaiKhoan.addActionListener(suKien -> cacThaoTac.show(nutTaiKhoan, 0, nutTaiKhoan.getHeight()));
-        mucDangXuat.addActionListener(suKien -> {
-            String thongBao = trangBanHang.coDuLieuChuaLuu() || trangNhapHang.coDuLieuChuaLuu()
+    private JPanel header() {
+        JPanel bar = new JPanel(new BorderLayout(8,0));
+        bar.setBackground(Color.WHITE);
+        bar.setBorder(new EmptyBorder(10,16,10,16));
+        brand.setFont(UIStyle.FONT_TITLE);
+        brand.setForeground(UIStyle.PRIMARY);
+        JPanel start = new JPanel(new FlowLayout(FlowLayout.LEFT,4,0));
+        start.setOpaque(false);
+        menu.setFont(UIStyle.FONT_BOLD);
+        menu.setPreferredSize(new Dimension(154,34));
+        start.add(brand);
+        start.add(menu);
+        bar.add(start, BorderLayout.WEST);
+        JPanel end = new JPanel(new FlowLayout(FlowLayout.RIGHT,10,0));
+        end.setOpaque(false);
+        lblUserInfo.setFont(UIStyle.FONT_BOLD);
+        lblUserRole.setForeground(UIStyle.PRIMARY);
+        JButton account = UIStyle.createSecondaryButton("Tài khoản");
+        JPopupMenu actions = new JPopupMenu();
+        actions.add("Đổi mật khẩu").addActionListener(e -> changeOwnPassword());
+        actions.addSeparator();
+        JMenuItem logout = actions.add("Đăng xuất");
+        account.addActionListener(e -> actions.show(account, 0, account.getHeight()));
+        logout.addActionListener(e -> {
+            String msg = salesPanel.hasDraft() || importPanel.hasDraft()
                     ? "Đăng xuất sẽ bỏ giỏ hàng và phiếu nhập đang soạn. Tiếp tục?"
                     : "Bạn muốn đăng xuất khỏi TechStore?";
-            if (JOptionPane.showConfirmDialog(this, thongBao, "Đăng xuất", JOptionPane.YES_NO_OPTION)
-                    == JOptionPane.YES_OPTION)
-                dieuKhien.dangXuat();
+            if (JOptionPane.showConfirmDialog(this,msg,"Đăng xuất",JOptionPane.YES_NO_OPTION)
+                    == JOptionPane.YES_OPTION) appController.onLogout();
         });
-        cuoiThanh.add(nhanNguoiDung);
-        cuoiThanh.add(nhanVaiTro);
-        cuoiThanh.add(nutTaiKhoan);
-        thanhTren.add(cuoiThanh, BorderLayout.EAST);
-        return thanhTren;
+        end.add(lblUserInfo);
+        end.add(lblUserRole);
+        end.add(account);
+        bar.add(end, BorderLayout.EAST);
+        return bar;
     }
 
-    private void doiMatKhauCaNhan() {
-        User nguoiDungMoi = AccountForms.doiMatKhau(
-                this, dieuKhien.layDichVuTaiKhoan(), dieuKhien.layNguoiDangNhap().layTenDangNhap(), null);
-        if (nguoiDungMoi != null) {
-            dieuKhien.datNguoiDangNhap(nguoiDungMoi);
+    private void changeOwnPassword() {
+        User updated = AccountForms.change(this, appController.getUserService(),
+                appController.getCurrentUser().getUsername(), null);
+        if (updated != null) {
+            appController.setCurrentUser(updated);
             JOptionPane.showMessageDialog(this, "Đã đổi mật khẩu.");
         }
     }
 
-    @Override
-    public void doLayout() {
-        boolean rong = getWidth() >= 1120 && getHeight() >= 460;
-        thanhBen.setVisible(rong);
-        danhMuc.setVisible(!rong);
-        nhanThuongHieu.setVisible(getWidth() >= 640);
-        nhanNguoiDung.setVisible(getWidth() >= 780);
-        nhanVaiTro.setVisible(getWidth() >= 465);
+    @Override public void doLayout() {
+        boolean wide = getWidth() >= 1120 && getHeight() >= 460;
+        sidebar.setVisible(wide);
+        menu.setVisible(!wide);
+        brand.setVisible(getWidth() >= 640);
+        lblUserInfo.setVisible(getWidth() >= 780);
+        lblUserRole.setVisible(getWidth() >= 465);
         super.doLayout();
     }
 
-    public void chuyenTrang(String maTrang) {
-        if (dieuKhien.layNguoiDangNhap() == null
-                || (("STATISTICS".equals(maTrang) || "STAFF".equals(maTrang)) && !dieuKhien.laQuanLy()))
-            return;
-        dangCapNhat = true;
+    public void showContentCard(String key) {
+        if (appController.getCurrentUser() == null || (("STATISTICS".equals(key) || "STAFF".equals(key)) && !appController.isAdmin())) return;
+        updating = true;
         try {
-            for (int chiSo = 0; chiSo < dsTen.length; chiSo++) {
-                boolean dangChon = dsTen[chiSo].equals(maTrang);
-                cacNutChuyenTrang.get(dsTen[chiSo])
-                        .setBackground(dangChon ? UIStyle.MAU_CHINH : UIStyle.NEN_THANH_BEN);
-                if (dangChon)
-                    danhMuc.setSelectedIndex(chiSo);
+            for (int i=0; i<names.length; i++) {
+                boolean active = names[i].equals(key);
+                navButtons.get(names[i]).setBackground(active ? UIStyle.PRIMARY : UIStyle.SIDEBAR_BG);
+                if (active) menu.setSelectedIndex(i);
             }
-        } finally {
-            dangCapNhat = false;
-        }
-        trangHienTai = maTrang;
-        boCucTrang.show(khungNoiDung, trangHienTai);
-        switch (maTrang) {
-            case "DASHBOARD" -> trangTongQuan.taiLaiDuLieu();
-            case "PRODUCT" -> trangSanPham.taiDuLieu();
-            case "CUSTOMER" -> trangKhachHang.taiDuLieu();
-            case "IMPORT" -> trangNhapHang.taiDuLieu();
-            case "SALES" -> trangBanHang.taiDuLieu();
-            case "STATISTICS" -> trangThongKe.taiDuLieu();
-            case "STAFF" -> trangNhanVien.taiDuLieu();
+        } finally { updating = false; }
+        currentCard = key;
+        contentCardLayout.show(contentPanel, currentCard);
+        switch (key) {
+            case "DASHBOARD" -> dashboardPanel.reloadData();
+            case "PRODUCT" -> productPanel.loadData();
+            case "CUSTOMER" -> customerPanel.loadData();
+            case "IMPORT" -> importPanel.loadData();
+            case "SALES" -> salesPanel.loadData();
+            case "STATISTICS" -> statisticsPanel.loadData();
+            case "STAFF" -> staffPanel.loadData();
         }
     }
 
-    private void capNhatTieuDe() {
-        User nguoiDung = dieuKhien.layNguoiDangNhap();
-        nhanNguoiDung.setText(nguoiDung.layHoTen());
-        nhanNguoiDung.setPreferredSize(new Dimension(
-                Math.min(185,
-                        nhanNguoiDung.getFontMetrics(nhanNguoiDung.getFont()).stringWidth(nguoiDung.layHoTen())
-                                + 6),
-                24));
-        nhanVaiTro.setText(nguoiDung.layVaiTro().layTenHienThi());
+    private void refreshHeader() {
+        User user = appController.getCurrentUser();
+        lblUserInfo.setText(user.getFullName());
+        lblUserInfo.setPreferredSize(new Dimension(Math.min(185,lblUserInfo.getFontMetrics(
+                lblUserInfo.getFont()).stringWidth(user.getFullName())+6),24));
+        lblUserRole.setText(user.getRole().getDisplayName());
         revalidate();
     }
 
-    public void capNhatNguoiDung(User nguoiDung) {
-        capNhatTieuDe();
-        boolean laQuanLy = dieuKhien.laQuanLy();
-        cacNutChuyenTrang.get("STAFF").setVisible(laQuanLy);
-        cacNutChuyenTrang.get("STATISTICS").setVisible(laQuanLy);
-        dangCapNhat = true;
-        danhMuc.setModel(new DefaultComboBoxModel<>(Arrays.copyOf(cacTieuDe, laQuanLy ? cacTieuDe.length : 5)));
-        dangCapNhat = false;
-        trangSanPham.capNhatQuyen();
-        trangKhachHang.capNhatQuyen();
-        chuyenTrang("DASHBOARD");
+    public void updateSessionUser(User user) {
+        refreshHeader();
+        boolean admin = appController.isAdmin();
+        navButtons.get("STAFF").setVisible(admin);
+        navButtons.get("STATISTICS").setVisible(admin);
+        updating = true;
+        menu.setModel(new DefaultComboBoxModel<>(Arrays.copyOf(titles, admin ? titles.length : 5)));
+        updating = false;
+        productPanel.updateRolePermissions();
+        customerPanel.updateRolePermissions();
+        showContentCard("DASHBOARD");
     }
 
-    private record NavIcon(int viTri) implements Icon {
-        public int getIconWidth() {
-            return 18;
-        }
-
-        public int getIconHeight() {
-            return 18;
-        }
-
-        public void paintIcon(Component thanhPhan, Graphics doHoa, int toaDoX, int toaDoY) {
-            Graphics2D netVe = (Graphics2D) doHoa.create();
-            netVe.translate(toaDoX, toaDoY);
-            netVe.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            netVe.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            netVe.setColor(thanhPhan.getForeground());
-            switch (viTri) {
-                case 0 -> {
-                    for (int cot : new int[] {1, 10})
-                        for (int hang : new int[] {1, 10})
-                            netVe.drawRoundRect(cot, hang, 6, 6, 2, 2);
-                }
-                case 1 -> {
-                    netVe.drawRoundRect(4, 1, 10, 16, 3, 3);
-                    netVe.drawLine(8, 14, 10, 14);
-                }
-                case 2 -> {
-                    netVe.drawOval(6, 1, 6, 6);
-                    netVe.drawArc(2, 10, 14, 12, 0, 180);
-                }
-                case 3 -> {
-                    netVe.drawLine(9, 1, 9, 11);
-                    netVe.drawLine(5, 7, 9, 11);
-                    netVe.drawLine(13, 7, 9, 11);
-                    netVe.drawLine(2, 15, 16, 15);
-                }
-                case 4 -> {
-                    netVe.drawRect(2, 6, 14, 10);
-                    netVe.drawArc(6, 1, 6, 9, 0, 180);
-                }
-                case 6 -> {
-                    netVe.drawOval(2, 2, 6, 6);
-                    netVe.drawOval(11, 3, 4, 4);
-                    netVe.drawArc(0, 10, 11, 12, 0, 180);
-                    netVe.drawArc(9, 10, 8, 12, 0, 125);
-                }
-                case 5 -> {
-                    netVe.drawLine(3, 16, 3, 9);
-                    netVe.drawLine(9, 16, 9, 2);
-                    netVe.drawLine(15, 16, 15, 6);
-                }
+    private record NavIcon(int index) implements Icon {
+        public int getIconWidth() { return 18; }
+        public int getIconHeight() { return 18; }
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D p = (Graphics2D)g.create();
+            p.translate(x,y);
+            p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            p.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            p.setColor(c.getForeground());
+            switch(index) {
+                case 0 -> { for(int a : new int[]{1,10}) for(int b : new int[]{1,10}) p.drawRoundRect(a,b,6,6,2,2); }
+                case 1 -> { p.drawRoundRect(4,1,10,16,3,3); p.drawLine(8,14,10,14); }
+                case 2 -> { p.drawOval(6,1,6,6); p.drawArc(2,10,14,12,0,180); }
+                case 3 -> { p.drawLine(9,1,9,11); p.drawLine(5,7,9,11); p.drawLine(13,7,9,11); p.drawLine(2,15,16,15); }
+                case 4 -> { p.drawRect(2,6,14,10); p.drawArc(6,1,6,9,0,180); }
+                case 6 -> { p.drawOval(2,2,6,6); p.drawOval(11,3,4,4); p.drawArc(0,10,11,12,0,180); p.drawArc(9,10,8,12,0,125); }
+                case 5 -> { p.drawLine(3,16,3,9); p.drawLine(9,16,9,2); p.drawLine(15,16,15,6); }
             }
-            netVe.dispose();
+            p.dispose();
         }
     }
 }

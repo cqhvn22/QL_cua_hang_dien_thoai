@@ -12,63 +12,61 @@ import util.ValidationUtil;
 import java.util.List;
 
 public class ImportService {
-    private final ImportReceiptRepository khoPhieuNhap;
-    private final ProductService xuLySanPham;
+    private final ImportReceiptRepository importReceiptRepository;
+    private final ProductService productService;
 
-    public ImportService(ImportReceiptRepository khoPhieuNhap, ProductService xuLySanPham) {
-        this.khoPhieuNhap = khoPhieuNhap;
-        this.xuLySanPham = xuLySanPham;
+    public ImportService(ImportReceiptRepository importReceiptRepository, ProductService productService) {
+        this.importReceiptRepository = importReceiptRepository;
+        this.productService = productService;
     }
 
-    public List<ImportReceipt> layDanhSachPhieuNhap() {
-        return khoPhieuNhap.layTatCa();
+    public List<ImportReceipt> getAllReceipts() {
+        return importReceiptRepository.findAll();
     }
 
-    public ImportReceipt timPhieuNhapTheoMa(String ma) throws NotFoundException {
-        return khoPhieuNhap.timTheoMa(ma).orElseThrow(
-                () -> new NotFoundException("Không tìm thấy phiếu nhập: " + ma));
+    public ImportReceipt getReceiptById(String id) throws NotFoundException {
+        return importReceiptRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy phiếu nhập: " + id));
     }
 
-    public synchronized void lapPhieuNhap(ImportReceipt phieuNhap)
-            throws ValidationException, DuplicateIdException, NotFoundException {
-        if (phieuNhap == null) {
+    public synchronized void createImportReceipt(ImportReceipt receipt) throws ValidationException, DuplicateIdException, NotFoundException {
+        if (receipt == null) {
             throw new ValidationException("Phiếu nhập không hợp lệ!");
         }
-        ValidationUtil.kiemTraBatBuoc(phieuNhap.layMa(), "Mã phiếu nhập");
-        ValidationUtil.kiemTraBatBuoc(phieuNhap.layNhaCungCap(), "Nhà cung cấp");
+        ValidationUtil.requireNonEmpty(receipt.getId(), "Mã phiếu nhập");
+        ValidationUtil.requireNonEmpty(receipt.getSupplier(), "Nhà cung cấp");
 
-        if (phieuNhap.layChiTiet() == null || phieuNhap.layChiTiet().isEmpty()) {
+        if (receipt.getDetails() == null || receipt.getDetails().isEmpty()) {
             throw new ValidationException("Phiếu nhập phải có ít nhất 1 sản phẩm!");
         }
 
-        if (khoPhieuNhap.tonTaiMa(phieuNhap.layMa())) {
-            throw new DuplicateIdException("Mã phiếu nhập '" + phieuNhap.layMa() + "' đã tồn tại!");
+        if (importReceiptRepository.existsById(receipt.getId())) {
+            throw new DuplicateIdException("Mã phiếu nhập '" + receipt.getId() + "' đã tồn tại!");
         }
 
-        var cacThayDoi = new java.util.LinkedHashMap<String, Product>();
-        for (ImportDetail chiTiet : phieuNhap.layChiTiet()) {
-            if (chiTiet == null || chiTiet.laySoLuong() <= 0 || !ValidationUtil.tienHopLe(chiTiet.layGiaNhap()))
+        var changes = new java.util.LinkedHashMap<String, Product>();
+        for (ImportDetail detail : receipt.getDetails()) {
+            if (detail == null || detail.getQuantity() <= 0 || !ValidationUtil.validMoney(detail.getImportPrice()))
                 throw new ValidationException("Kiểm tra số lượng dương và giá nhập không âm.");
-            ValidationUtil.kiemTraBatBuoc(chiTiet.layMaSanPham(), "Mã sản phẩm");
-            String khoa = chiTiet.layMaSanPham().trim().toUpperCase(java.util.Locale.ROOT);
-            Product sanPham = cacThayDoi.get(khoa);
-            if (sanPham == null) {
-                sanPham = xuLySanPham.saoChepTonKho(khoa);
-                cacThayDoi.put(khoa, sanPham);
+            ValidationUtil.requireNonEmpty(detail.getProductId(), "Mã sản phẩm");
+            String key = detail.getProductId().trim().toUpperCase(java.util.Locale.ROOT);
+            Product product = changes.get(key);
+            if (product == null) {
+                product = productService.stockCopy(key);
+                changes.put(key, product);
             }
-            if ((long) sanPham.laySoLuongTon() + chiTiet.laySoLuong() > Integer.MAX_VALUE)
+            if ((long) product.getStockQuantity() + detail.getQuantity() > Integer.MAX_VALUE)
                 throw new ValidationException("Số lượng nhập vượt giới hạn.");
-            chiTiet.datMaSanPham(sanPham.layMa());
-            chiTiet.datTenSanPham(sanPham.layTen());
-            chiTiet.datSoLuong(chiTiet.laySoLuong());
-            sanPham.datSoLuongTon(sanPham.laySoLuongTon() + chiTiet.laySoLuong());
-            if (chiTiet.layGiaNhap() > 0)
-                sanPham.datGiaVon(chiTiet.layGiaNhap());
+            detail.setProductId(product.getId());
+            detail.setProductName(product.getName());
+            detail.setQuantity(detail.getQuantity());
+            product.setStockQuantity(product.getStockQuantity() + detail.getQuantity());
+            if (detail.getImportPrice() > 0) product.setCostPrice(detail.getImportPrice());
         }
-        phieuNhap.tinhTongTien();
-        if (!ValidationUtil.tienHopLe(phieuNhap.layTongTien()))
+        receipt.calculateTotal();
+        if (!ValidationUtil.validMoney(receipt.getTotalAmount()))
             throw new ValidationException("Tổng giá trị phiếu vượt giới hạn.");
-        util.FileIOUtil.luuDongBo(xuLySanPham.chuanBiCapNhatKho(cacThayDoi.values()),
-                khoPhieuNhap.chuanBiLuu(List.of(phieuNhap)));
+        util.FileIOUtil.commit(productService.prepareStock(changes.values()),
+                importReceiptRepository.prepare(List.of(receipt)));
     }
 }
