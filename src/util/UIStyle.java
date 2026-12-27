@@ -208,7 +208,6 @@ public class UIStyle {
                 return this;
             }
         });
-        int min = 0;
         for (int i=0; i<table.getColumnCount(); i++) {
             var col = table.getColumnModel().getColumn(i);
             String title = table.getColumnName(i);
@@ -221,14 +220,12 @@ public class UIStyle {
             if (money(title)) width = Math.max(width,113);
             col.setMinWidth(width);
             col.setPreferredWidth(width);
-            min += width;
         }
-        int required = min;
         table.addHierarchyListener(e -> {
             if (table.getParent() instanceof JViewport viewport && viewport.getClientProperty("fit") == null) {
                 viewport.putClientProperty("fit", true);
                 Runnable fit = () -> {
-                    int mode = viewport.getWidth() < required ? JTable.AUTO_RESIZE_OFF : JTable.AUTO_RESIZE_ALL_COLUMNS;
+                    int mode = viewport.getWidth() < table.getMinimumSize().width ? JTable.AUTO_RESIZE_OFF : JTable.AUTO_RESIZE_ALL_COLUMNS;
                     if (mode != table.getAutoResizeMode()) table.setAutoResizeMode(mode);
                 };
                 viewport.addChangeListener(evt -> fit.run());

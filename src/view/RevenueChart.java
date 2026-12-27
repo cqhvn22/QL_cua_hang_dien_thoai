@@ -13,6 +13,8 @@ import java.util.List;
 final class RevenueChart extends JPanel {
     private final NavigableMap<LocalDate,Double> totals = new TreeMap<>();
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yy");
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
+    private boolean monthly;
 
     RevenueChart() {
         setBackground(Color.WHITE);
@@ -20,9 +22,16 @@ final class RevenueChart extends JPanel {
     }
 
     void showInvoices(List<Invoice> invoices) {
+        showInvoices(invoices, false);
+    }
+
+    void showInvoices(List<Invoice> invoices, boolean monthly) {
+        this.monthly = monthly;
         totals.clear();
-        for (Invoice inv : invoices)
-            totals.merge(inv.getInvoiceDate().toLocalDate(),inv.getFinalAmount(),Double::sum);
+        for (Invoice inv : invoices) {
+            LocalDate date = inv.getInvoiceDate().toLocalDate();
+            totals.merge(monthly ? date.withDayOfMonth(1) : date, inv.getFinalAmount(), Double::sum);
+        }
         repaint();
     }
 
@@ -34,7 +43,8 @@ final class RevenueChart extends JPanel {
         g.setColor(UIStyle.TEXT_MAIN);
         int limit = Math.max(1,(getWidth()-28)/115);
         int n = Math.min(totals.size(),limit);
-        String title = totals.size()>n ? "Doanh thu · " + n + " ngày có bán gần nhất" : "Doanh thu theo ngày";
+        String unit = monthly ? "tháng" : "ngày";
+        String title = totals.size()>n ? "Doanh thu · " + n + " " + unit + " có bán gần nhất" : "Doanh thu theo " + unit;
         g.drawString(title,14,22);
         if (n == 0) {
             g.setColor(UIStyle.TEXT_MUTED);
@@ -55,7 +65,7 @@ final class RevenueChart extends JPanel {
                 g.setColor(UIStyle.TEXT_MAIN);
                 String amount = FormatUtil.formatCurrency(item.getValue());
                 g.drawString(amount,x-g.getFontMetrics().stringWidth(amount)/2,bottom-h-4);
-                String date = item.getKey().format(DATE);
+                String date = item.getKey().format(monthly ? MONTH : DATE);
                 g.setColor(UIStyle.TEXT_MUTED);
                 g.drawString(date,x-g.getFontMetrics().stringWidth(date)/2,bottom+17);
             }

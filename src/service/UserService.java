@@ -63,6 +63,11 @@ public class UserService {
         return actor;
     }
 
+    User currentReader() {
+        try { return requireSession(); }
+        catch (ValidationException ex) { throw new SecurityException(ex.getMessage(), ex); }
+    }
+
     private User requireAdmin() {
         User actor = session.get();
         if (actor == null || actor.getRole() != Role.ADMIN || actor.isLocked() || actor.isTemporary())

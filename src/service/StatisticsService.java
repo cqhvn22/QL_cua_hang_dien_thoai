@@ -2,10 +2,10 @@ package service;
 
 import model.Invoice;
 import model.InvoiceDetail;
-import model.Product;
+import model.Role;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -18,15 +18,15 @@ public class StatisticsService {
 
     private final ProductService productService;
     private final SalesService salesService;
-    private final ImportService importService;
+    private final UserService userService;
     private final CustomerService customerService;
 
     public StatisticsService(ProductService productService, SalesService salesService,
-                             ImportService importService, CustomerService customerService, java.util.function.BooleanSupplier admin) {
+                             UserService userService, CustomerService customerService, java.util.function.BooleanSupplier admin) {
         this.admin = admin;
         this.productService = productService;
         this.salesService = salesService;
-        this.importService = importService;
+        this.userService = userService;
         this.customerService = customerService;
     }
 
@@ -67,8 +67,13 @@ public class StatisticsService {
                 .sum();
     }
 
+    public List<YearMonth> invoiceMonths() {
+        return salesService.getAllInvoices().stream()
+                .map(i -> YearMonth.from(i.getInvoiceDate()))
+                .distinct().sorted(Comparator.reverseOrder()).toList();
+    }
+
     public List<Invoice> getInvoicesBetween(LocalDate fromDate, LocalDate toDate) {
-        requireAdmin();
         return salesService.getAllInvoices().stream()
                 .filter(inv -> {
                     LocalDate d = inv.getInvoiceDate().toLocalDate();
@@ -78,6 +83,33 @@ public class StatisticsService {
                 })
                 .sorted((a, b) -> b.getInvoiceDate().compareTo(a.getInvoiceDate()))
                 .collect(Collectors.toList());
+    }
+
+    public record StaffSales(String username, String fullName, int orders, long units, double revenue) {
+        private StaffSales add(Invoice invoice) {
+            long quantity = invoice.getDetails().stream().mapToLong(InvoiceDetail::getQuantity).sum();
+            return new StaffSales(username, fullName, orders + 1, units + quantity, revenue + invoice.getFinalAmount());
+        }
+    }
+
+    public List<StaffSales> getStaffSales(LocalDate fromDate, LocalDate toDate) {
+        var actor = userService.currentReader();
+        var rows = new TreeMap<String, StaffSales>(String.CASE_INSENSITIVE_ORDER);
+        // Khởi tạo từ danh sách tài khoản để người chưa bán được máy nào vẫn có một dòng.
+        if (actor.getRole() == Role.ADMIN) {
+            for (var user : userService.getAllUsers())
+                rows.put(user.username(), new StaffSales(user.username(), user.fullName(), 0, 0, 0));
+        } else {
+            rows.put(actor.getUsername(), new StaffSales(actor.getUsername(), actor.getFullName(), 0, 0, 0));
+        }
+        for (Invoice invoice : getInvoicesBetween(fromDate, toDate)) {
+            String name = invoice.getSellerUsername();
+            if (name == null || name.isBlank()) name = "Chưa xác định";
+            StaffSales row = rows.computeIfAbsent(name, key -> new StaffSales(key, key, 0, 0, 0));
+            rows.put(name, row.add(invoice));
+        }
+        return rows.values().stream().sorted(Comparator.comparingDouble(StaffSales::revenue).reversed()
+                .thenComparing(StaffSales::username, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
     public static class TopProductItem {
@@ -116,7 +148,6 @@ public class StatisticsService {
     }
 
     public List<TopProductItem> getTopSellingProducts(List<Invoice> invoices, int limit) {
-        requireAdmin();
         Map<String, TopProductItem> statsMap = new HashMap<>();
 
         for (Invoice inv : invoices) {

@@ -58,7 +58,12 @@ class UiCheck extends Check {
   del=(JButton)get(product,"btnDelete");d2=(JButton)get(customer,"btnDelete");stat=(JButton)((java.util.Map<?,?>)get(m,"navButtons")).get("STATISTICS");
   test("Revenue permission",rejects(SecurityException.class,()->st.getTotalRevenue()),"employee revenue denied");
   test("Employee service",rejects(ValidationException.class,()->p.deleteProduct("DT07")),"delete forbidden");
-  test("TC08",!a.isAdmin()&&!del.isEnabled()&&!d2.isEnabled()&&!stat.isVisible()&&m.isVisible(),"employee Enter, delete disabled and statistics hidden");f.setSize(1360,850);capture("employee");
+  test("TC08",!a.isAdmin()&&!del.isEnabled()&&!d2.isEnabled()&&stat.isVisible()&&m.isVisible(),"employee Enter, delete disabled and own sales visible");f.setSize(1360,850);capture("employee");
+  m.showContentCard("STATISTICS");
+  stats=get(m,"statisticsPanel");
+  test("Personal sales",!((JComboBox<?>)get(stats,"seller")).isVisible() && tbl(stats,"tblInvoices").getRowCount()==1
+       && tbl(stats,"tblInvoices").getValueAt(0,0).equals("HD001") && st.getStaffSales(null,null).size()==1
+       && st.getStaffSales(null,null).get(0).revenue()==29490000,"staff sees only their own sales");
   m.showContentCard("SALES");test("Session reset",tbl(sales,"tblCart").getRowCount()==0&&tbl(imp,"tblImportItems").getRowCount()==0&&!((JButton)get(sales,"btnCheckout")).isEnabled(),"empty cart, receipt, checkout disabled");log("employee sees previous cart rows="+tbl(sales,"tblCart").getRowCount()+" discount="+box(sales,"txtDiscount").getText()+" import rows="+tbl(imp,"tblImportItems").getRowCount());capture("employee-sale");f.dispose();
   var repo=new InvoiceRepository();var x=sale("HD001",1,0);var y=sale("HD002",2,0);y.setInvoiceDate(LocalDateTime.now().minusDays(7));repo.update(x);repo.update(y);init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
   test("TC05",st.getTotalRevenue()==30000000&&st.getTotalInvoicesCount()==2,"10000000 + 20000000 = "+(long)st.getTotalRevenue());
@@ -66,5 +71,89 @@ class UiCheck extends Check {
   test("TC19-KPI",inv.getRowCount()==1&&inv.getValueAt(0,0).equals("HD001")&&rev.getText().equals(util.FormatUtil.formatCurrency(10000000)),"today="+rev.getText()+" rows="+inv.getRowCount());
   test("TC19-top",top.getValueAt(0,2).equals(1),"today sold 1, top sold "+top.getValueAt(0,2));capture("today");
   filter.setSelectedIndex(2);test("7 days",inv.getRowCount()==1,"today and today-7, rows="+inv.getRowCount());capture("week");
+  checkPeriods();
+ }
+
+ static void checkPeriods()throws Exception{
+  f.dispose();
+  var repo=new InvoiceRepository();
+  var x=sale("HD001",1,500000);
+  x.setInvoiceDate(LocalDateTime.of(2024,2,29,23,59));
+  x.setSellerUsername("nhanvien");
+  var y=sale("HD002",2,1000000);
+  y.setInvoiceDate(LocalDateTime.of(2024,12,31,23,59));
+  var z=sale("HD003",3,0);
+  z.setInvoiceDate(LocalDateTime.of(2023,2,1,0,0));
+  var w=sale("HD004",1,0);
+  w.setInvoiceDate(LocalDateTime.of(2024,2,1,0,0));
+  repo.update(x);repo.update(y);repo.save(z);repo.save(w);
+  init();
+  f=new MainFrame(a);f.setSize(1360,850);f.addNotify();f.validate();
+  a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
+  a.getUserService().register("zero","Demo12345","Nguyễn, An","","",Role.EMPLOYEE);
+  m=(MainLayout)get(f,"mainLayout");m.showContentCard("STATISTICS");
+  Object stats=get(m,"statisticsPanel");
+  var filter=(JComboBox<?>)get(stats,"cbTimeFilter");
+  var period=(JComboBox<?>)get(stats,"cbPeriod");
+  var tabs=(JTabbedPane)get(stats,"tabs");
+  var rev=(JLabel)get(stats,"lblFilteredRevenue");
+  filter.setSelectedItem("Theo tháng");
+  test("Month options",period.isVisible() && period.getItemCount()==3 && period.getItemAt(0).equals("12/2024")
+       && period.getItemAt(1).equals("02/2024") && period.getItemAt(2).equals("02/2023"),"distinct months newest first");
+  period.setSelectedItem("02/2024");
+  test("Leap month",tbl(stats,"tblInvoices").getRowCount()==2 && rev.getText().equals(util.FormatUtil.formatCurrency(19500000)),
+       "include first and last day, separate years");
+  capture("month");
+  ((JComboBox<?>)get(stats,"seller")).setSelectedItem("nhanvien");
+  tabs.setSelectedIndex(1);
+  Object team=get(stats,"staffSales");
+  JTable bars=tbl(team,"table");
+  test("All sellers",bars.getRowCount()==3 && bars.getValueAt(0,1).equals("admin") && bars.getValueAt(1,1).equals("nhanvien")
+       && bars.getValueAt(2,4).equals("0 đ") && bars.getValueAt(1,4).equals("9.500.000 đ"),"include zero sales, net revenue in descending order");
+  capture("team");
+  var write=team.getClass().getDeclaredMethod("writeReport",File.class);
+  write.setAccessible(true);
+  var monthly=new File("month.txt");
+  write.invoke(team,monthly);
+  var lines=java.nio.file.Files.readAllLines(monthly.toPath());
+  test("Export month",lines.size()==5 && lines.get(0).contains("Tháng 02/2024")
+       && lines.get(2).contains("(admin)") && lines.get(3).contains("(nhanvien) - 1 hóa đơn - 1 máy - 9.500.000 đ")
+       && lines.get(4).equals("Nguyễn, An (zero) - 0 hóa đơn - 0 máy - 0 đ"),"one TXT line per employee");
+  filter.setSelectedItem("Theo năm");
+  test("Year options",period.getItemCount()==2 && period.getItemAt(0).equals("2024")
+       && rev.getText().equals("38.500.000 đ") && bars.getValueAt(0,2).equals(2)
+       && bars.getValueAt(0,3).equals(3L),"two months in one year, quantity and count");
+  period.setSelectedItem("2023");
+  action(stats,"loadData");
+  var annual=new File("year.txt");
+  write.invoke(team,annual);
+  test("Export year",rev.getText().equals("30.000.000 đ") && java.nio.file.Files.readString(annual.toPath()).contains("Năm 2023"),
+       "export follows selected year");
+  for(int width:new int[]{480,800,1360}){
+   f.setSize(width,width==1360?850:640);capture("team"+width);report(m);
+  }
+  tabs.setSelectedIndex(0);
+  test("Combined filter",tbl(stats,"tblInvoices").getRowCount()==0,"restore seller on the invoices tab");
+  a.onLogout();
+  a.onLoginSuccess(a.getUserService().authenticate("nhanvien","123456"));
+  m=(MainLayout)get(f,"mainLayout");m.showContentCard("STATISTICS");
+  stats=get(m,"statisticsPanel");
+  ((JComboBox<?>)get(stats,"cbTimeFilter")).setSelectedItem("Theo tháng");
+  period=(JComboBox<?>)get(stats,"cbPeriod");
+  ((JTabbedPane)get(stats,"tabs")).setSelectedIndex(1);
+  team=get(stats,"staffSales");
+  var personal=new File("personal.txt");
+  write.invoke(team,personal);
+  test("Private report",period.getItemCount()==1 && period.getItemAt(0).equals("02/2024")
+       && tbl(team,"table").getRowCount()==1 && !java.nio.file.Files.readString(personal.toPath()).contains("admin"),
+       "no other seller data in periods, bars or export");
+  a.onLogout();
+  a.onLoginSuccess(a.getUserService().changePassword("zero","Demo12345","NewPass123"));
+  m=(MainLayout)get(f,"mainLayout");m.showContentCard("STATISTICS");
+  stats=get(m,"statisticsPanel");
+  ((JComboBox<?>)get(stats,"cbTimeFilter")).setSelectedItem("Theo năm");
+  ((JTabbedPane)get(stats,"tabs")).setSelectedIndex(1);
+  test("No invoices",!((JComboBox<?>)get(stats,"cbPeriod")).isEnabled()
+       && tbl(get(stats,"staffSales"),"table").getValueAt(0,4).equals("0 đ"),"empty period list and zero sales");
  }
 }

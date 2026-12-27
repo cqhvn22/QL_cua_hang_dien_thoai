@@ -48,7 +48,7 @@ public class MainLayout extends JPanel {
         contentPanel.add(Page.wrap(customerPanel, 850, 580, 890), names[2]);
         contentPanel.add(Page.wrap(importPanel, 800, 568, 800), names[3]);
         contentPanel.add(Page.wrap(salesPanel, 890, 657, 1330), names[4]);
-        contentPanel.add(Page.wrap(statisticsPanel, 880, 745, 1390), names[5]);
+        contentPanel.add(Page.wrap(statisticsPanel, 880, 790, 1390), names[5]);
         contentPanel.add(Page.wrap(staffPanel, 870, 580, 740), names[6]);
         add(contentPanel);
         add(header(), BorderLayout.NORTH);
@@ -134,7 +134,7 @@ public class MainLayout extends JPanel {
     }
 
     public void showContentCard(String key) {
-        if (appController.getCurrentUser() == null || (("STATISTICS".equals(key) || "STAFF".equals(key)) && !appController.isAdmin())) return;
+        if (appController.getCurrentUser() == null || ("STAFF".equals(key) && !appController.isAdmin())) return;
         updating = true;
         try {
             for (int i=0; i<names.length; i++) {
@@ -169,9 +169,11 @@ public class MainLayout extends JPanel {
         refreshHeader();
         boolean admin = appController.isAdmin();
         navButtons.get("STAFF").setVisible(admin);
-        navButtons.get("STATISTICS").setVisible(admin);
+        String[] options = Arrays.copyOf(titles, admin ? titles.length : titles.length - 1);
+        if (!admin) options[5] = "Doanh số";
+        navButtons.get("STATISTICS").setText(options[5]);
         updating = true;
-        menu.setModel(new DefaultComboBoxModel<>(Arrays.copyOf(titles, admin ? titles.length : 5)));
+        menu.setModel(new DefaultComboBoxModel<>(options));
         updating = false;
         productPanel.updateRolePermissions();
         customerPanel.updateRolePermissions();

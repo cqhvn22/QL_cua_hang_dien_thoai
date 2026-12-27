@@ -89,13 +89,15 @@ class Check {
   test("TC18a",stock()==b&&disk()==b&&!new InvoiceRepository().existsById("DUP"),"5+5 before="+b+" after(memory)="+stock()+" disk="+disk());
   init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
   var z=sale("NEG",1,-500000);boolean no=rejects(ValidationException.class,()->s.createInvoice(z));test("TC18b",no&&disk()==6,"discount=-500000 rejected, stock unchanged");
+  var forged=s.getInvoiceById("HD_TEST");
   a.onLogout();
   test("No session", rejects(ValidationException.class,()->s.createInvoice(sale("OFF",1,0)))
        && rejects(ValidationException.class,()->im.createImportReceipt(receipt("OFF",1,1)))
        && rejects(ValidationException.class,()->s.exportInvoiceToTxt("HD_TEST")) && disk()==6,"login required");
   a.onLoginSuccess(a.getUserService().authenticate("nhanvien","123456"));
-  s.getInvoiceById("HD_TEST").setSellerUsername("nhanvien");
-  test("Owner check",rejects(ValidationException.class,()->s.exportInvoiceToTxt("HD_TEST")),"cannot forge owner");
+  forged.setSellerUsername("nhanvien");
+  test("Owner check",rejects(ValidationException.class,()->s.getInvoiceById("HD_TEST"))
+       && rejects(ValidationException.class,()->s.exportInvoiceToTxt("HD_TEST")),"cannot forge owner");
   var snapshot=p.getProductById("TEST01");
   var incoming=receipt("STAFF_IN",1,7400000);
   im.createImportReceipt(incoming);

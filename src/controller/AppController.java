@@ -51,7 +51,7 @@ public class AppController {
                 invoiceRepository.findAll().stream().anyMatch(i -> id.equalsIgnoreCase(i.getCustomerId())));
         this.importService = new ImportService(importReceiptRepository, productService, userService);
         this.salesService = new SalesService(invoiceRepository, productService, userService);
-        this.statisticsService = new StatisticsService(productService, salesService, importService, customerService, this::isAdmin);
+        this.statisticsService = new StatisticsService(productService, salesService, userService, customerService, this::isAdmin);
     }
 
     public void setMainFrame(MainFrame mainFrame) {

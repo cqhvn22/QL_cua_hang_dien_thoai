@@ -27,12 +27,20 @@ public class SalesService {
     }
 
     public List<Invoice> getAllInvoices() {
-        return invoiceRepository.findAll();
+        var actor = userService.currentReader();
+        var invoices = invoiceRepository.findAll();
+        if (actor.getRole() != model.Role.ADMIN)
+            invoices.removeIf(i -> !actor.getUsername().equalsIgnoreCase(i.getSellerUsername()));
+        return invoices;
     }
 
-    public Invoice getInvoiceById(String id) throws NotFoundException {
-        return invoiceRepository.findById(id)
+    public Invoice getInvoiceById(String id) throws NotFoundException, ValidationException {
+        var actor = userService.requireSession();
+        Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn: " + id));
+        if (actor.getRole() != model.Role.ADMIN && !actor.getUsername().equalsIgnoreCase(invoice.getSellerUsername()))
+            throw new ValidationException("Bạn chỉ được xem và xuất hóa đơn do mình lập.");
+        return invoice;
     }
 
     public Invoice createInvoice(Invoice invoice)
@@ -110,12 +118,8 @@ public class SalesService {
     }
 
     public String exportInvoiceToTxt(String id) throws ValidationException, NotFoundException {
-        var actor = userService.requireSession();
         // Dùng người lập trên hóa đơn đã lưu để kiểm tra quyền xuất lại.
-        Invoice invoice = getInvoiceById(id);
-        if (actor.getRole() != model.Role.ADMIN && !actor.getUsername().equalsIgnoreCase(invoice.getSellerUsername()))
-            throw new ValidationException("Chỉ xuất lại được hóa đơn do bạn lập.");
-        return writeInvoice(invoice);
+        return writeInvoice(getInvoiceById(id));
     }
 
     private String writeInvoice(Invoice invoice) throws ValidationException {

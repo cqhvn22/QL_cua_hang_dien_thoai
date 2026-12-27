@@ -12,7 +12,7 @@ TechStore là ứng dụng Java Swing quản lý sản phẩm, khách hàng, nh�
 | Vai trò | Tên đăng nhập | Mật khẩu mẫu | Quyền chính |
 |---|---|---|---|
 | Quản lý | `admin` | `admin123` | Có các quyền của nhân viên, quản lý tài khoản, xem doanh thu và thống kê, xóa sản phẩm hoặc khách hàng chưa gắn với chứng từ |
-| Nhân viên | `nhanvien` | `123456` | Tra cứu, thêm và sửa danh mục, xem cảnh báo tồn kho, nhập hàng, bán hàng và xuất lại hóa đơn mình lập |
+| Nhân viên | `nhanvien` | `123456` | Tra cứu, thêm và sửa danh mục, xem cảnh báo tồn kho, nhập hàng, bán hàng, xem doanh số cá nhân và xuất lại hóa đơn mình lập |
 
 Mật khẩu phân biệt chữ hoa, chữ thường và khoảng trắng. Các tài khoản trên chỉ dùng để thực hành. Mỗi thư mục dữ liệu chỉ mở được trong **một cửa sổ TechStore** tại một thời điểm.
 
@@ -70,7 +70,10 @@ Các dòng liên tiếp cùng mã và cùng giá được gộp. Các mức giá
 
 ### Thống kê và nhân viên
 
-- **Thống kê** hỗ trợ lọc theo thời gian, thu ngân và tìm theo mã hóa đơn, tên khách hoặc số điện thoại. **7 ngày gần nhất** gồm hôm nay và 6 ngày trước. Doanh thu và biểu đồ tính sau giảm giá. Bảng bán chạy hiển thị tiền hàng trước giảm giá.
+- Trong **Thống kê**, chọn **Theo tháng** hoặc **Theo năm** để mở danh sách các kỳ có hóa đơn, từ mới nhất đến cũ nhất. **7 ngày gần nhất** gồm hôm nay và 6 ngày trước.
+- Thẻ **Hóa đơn và sản phẩm** cho phép tìm theo mã hóa đơn, tên khách hoặc số điện thoại. Quản lý có thể lọc theo thu ngân. Biểu đồ hiển thị doanh thu sau giảm giá theo ngày hoặc theo tháng khi xem cả năm. Bảng bán chạy tính tiền hàng trước giảm giá.
+- Thẻ **Doanh số nhân viên** so sánh tất cả tài khoản trong kỳ đã chọn, kể cả quản lý bán hàng và người có doanh số bằng 0. Mỗi người có một thanh ngang, xếp từ doanh số sau giảm giá cao nhất xuống thấp nhất. Bộ lọc thu ngân và từ khóa của thẻ hóa đơn không làm ẩn nhân viên trên biểu đồ.
+- Chọn **Xuất danh sách** để lưu tệp TXT theo kỳ đang xem. Mỗi nhân viên có một dòng gồm họ tên, tài khoản, số hóa đơn, số máy đã bán và doanh số sau giảm giá. Trong menu **Doanh số**, nhân viên chỉ xem và xuất dữ liệu của chính mình.
 - Trong **Nhân viên**, quản lý có thể thêm tài khoản, sửa hồ sơ, lọc theo vai trò hoặc trạng thái và chọn **Xem hóa đơn** để đối chiếu giao dịch theo thu ngân.
 - Tên đăng nhập dài 3–32 ký tự, gồm chữ cái không dấu, chữ số, dấu chấm, gạch dưới hoặc gạch ngang. Sau khi tạo tài khoản hoặc đặt lại mật khẩu, người dùng phải đổi mật khẩu tạm khi đăng nhập. Mật khẩu mới dài 8–128 ký tự, khác mật khẩu cũ và không có khoảng trắng ở hai đầu.
 - Chỉ xóa được tài khoản đã khóa và chưa lập chứng từ. Với tài khoản đã có giao dịch, dùng **Khóa** để giữ lịch sử. Tài khoản `admin` mặc định và tài khoản đang đăng nhập được bảo vệ khỏi thao tác đổi vai trò, khóa, đặt lại mật khẩu và xóa.
