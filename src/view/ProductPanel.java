@@ -50,7 +50,6 @@ public class ProductPanel extends JPanel {
         setBackground(UIStyle.BG_MAIN);
         setBorder(new EmptyBorder(15, 20, 15, 20));
 
-        // Top Toolbar
         JPanel topToolbar = new JPanel(new BorderLayout(10, 10));
         topToolbar.setOpaque(false);
 
@@ -84,7 +83,6 @@ public class ProductPanel extends JPanel {
         topToolbar.add(searchPanel, BorderLayout.EAST);
         add(Page.toolbar(lblTitle, searchPanel, 850), BorderLayout.NORTH);
 
-        // Center: Split between Form and Table
         JPanel mainContent = new JPanel(null) {
             public void doLayout() {
                 int w = getWidth(), h = getHeight();
@@ -97,7 +95,6 @@ public class ProductPanel extends JPanel {
         };
         mainContent.setOpaque(false);
 
-        // Left Form
         JPanel formCard = UIStyle.createCardPanel();
         formCard.setLayout(new BoxLayout(formCard, BoxLayout.Y_AXIS));
         formCard.setPreferredSize(new Dimension(310, 0));
@@ -129,7 +126,6 @@ public class ProductPanel extends JPanel {
         addFormField(formCard, "Mô tả cấu hình:", txtDescription);
         formCard.add(Box.createVerticalStrut(10));
 
-        // Action Buttons in Form
         JPanel btnGrid = new JPanel(new GridLayout(2, 2, 8, 8));
         btnGrid.setOpaque(false);
         btnGrid.setAlignmentX(LEFT_ALIGNMENT);
@@ -155,7 +151,6 @@ public class ProductPanel extends JPanel {
 
         mainContent.add(formCard, BorderLayout.WEST);
 
-        // Right Table
         JPanel tableCard = UIStyle.createCardPanel();
         tableCard.setLayout(new BorderLayout(10, 10));
 
@@ -249,7 +244,7 @@ public class ProductPanel extends JPanel {
             selectedProduct = p;
             txtStock.setEditable(false);
             txtId.setText(p.getId());
-            txtId.setEnabled(false); // Lock ID on edit
+            txtId.setEnabled(false);
             txtName.setText(p.getName());
             cbBrand.setSelectedItem(p.getBrand());
             txtPrice.setText(String.valueOf((long) p.getPrice()));

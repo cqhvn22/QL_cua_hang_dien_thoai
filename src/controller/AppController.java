@@ -8,14 +8,12 @@ import util.DataInitializer;
 import view.MainFrame;
 
 public class AppController {
-    // Repositories
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
     private final ImportReceiptRepository importReceiptRepository;
     private final InvoiceRepository invoiceRepository;
 
-    // Services
     private final UserService userService;
     private final ProductService productService;
     private final CustomerService customerService;
@@ -23,7 +21,6 @@ public class AppController {
     private final SalesService salesService;
     private final StatisticsService statisticsService;
 
-    // Current Session
     private User currentUser;
     private MainFrame mainFrame;
 
@@ -36,12 +33,10 @@ public class AppController {
         this.importReceiptRepository = new ImportReceiptRepository();
         this.invoiceRepository = new InvoiceRepository();
 
-        // Seed data if first run
         if (firstRun) DataInitializer.initializeSampleData(
                 userRepository, productRepository, customerRepository, importReceiptRepository, invoiceRepository
         );
 
-        // Initialize services
         this.userService = new UserService(userRepository, this::getCurrentUser, this::hasDocuments);
         this.productService = new ProductService(productRepository, this::isAdmin, id ->
                 invoiceRepository.findAll().stream().flatMap(i -> i.getDetails().stream()).anyMatch(d -> id.equalsIgnoreCase(d.getProductId()))
@@ -92,7 +87,6 @@ public class AppController {
                 || importReceiptRepository.findAll().stream().anyMatch(r -> username.equalsIgnoreCase(r.getCreatedBy()));
     }
 
-    // Service getters
     public UserService getUserService() {
         return userService;
     }

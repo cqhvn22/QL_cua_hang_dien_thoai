@@ -15,7 +15,6 @@ public final class FileIOUtil {
         public StorageException(String message, Throwable cause) { super(message, cause); }
     }
 
-    // Publish repository maps only when all replacements are durable on disk.
     public record Change(String file, List<? extends Serializable> rows, Runnable publish) {}
 
     private static void replace(Path tmp, Path target) throws IOException {
@@ -76,7 +75,6 @@ public final class FileIOUtil {
                 }
                 journal.add((exists ? "+" : "-") + current);
             }
-            // A remaining marker means that the whole set must be restored on startup.
             Path marker = DATA.resolve(".pending.new");
             Files.write(marker, journal);
             replace(marker, PENDING);

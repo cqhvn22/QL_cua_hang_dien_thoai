@@ -37,7 +37,6 @@ public class DashboardPanel extends JPanel {
         setBackground(UIStyle.BG_MAIN);
         setBorder(new EmptyBorder(20, 25, 20, 25));
 
-        // Top Header
         JPanel topHeader = new JPanel(new BorderLayout());
         topHeader.setOpaque(false);
 
@@ -52,11 +51,9 @@ public class DashboardPanel extends JPanel {
         topHeader.add(btnRefresh, BorderLayout.EAST);
         add(topHeader, BorderLayout.NORTH);
 
-        // Center Content
         JPanel centerPanel = new JPanel(new BorderLayout(15, 20));
         centerPanel.setOpaque(false);
 
-        // 1. KPI Metric Cards
         JPanel kpiPanel = Page.grid(830,4,2,12);
         kpiPanel.setOpaque(false);
         JPanel summary = new JPanel(new BorderLayout(0,12)) {
@@ -81,11 +78,9 @@ public class DashboardPanel extends JPanel {
 
         centerPanel.add(summary, BorderLayout.NORTH);
 
-        // 2. Tables Split (Top Selling & Low Stock)
         JPanel tablesPanel = Page.grid(830,2,1,12);
         tablesPanel.setOpaque(false);
 
-        // Left Card: Top Selling
         JPanel leftCard = top = UIStyle.createCardPanel();
         leftCard.setLayout(new BorderLayout(10, 10));
         JLabel lblTopTitle = new JLabel("5 sản phẩm bán chạy nhất");
@@ -103,7 +98,6 @@ public class DashboardPanel extends JPanel {
         UIStyle.styleTable(tblTop);
         leftCard.add(new JScrollPane(tblTop), BorderLayout.CENTER);
 
-        // Right Card: Low Stock Warning
         JPanel rightCard = UIStyle.createCardPanel();
         rightCard.setLayout(new BorderLayout(10, 10));
         JLabel lblLowTitle = new JLabel("Cần nhập thêm  ·  Tồn ≤ 5");
@@ -163,7 +157,6 @@ public class DashboardPanel extends JPanel {
         lblProductsValue.setText(FormatUtil.formatNumber(statService.getTotalProductsCount()));
         lblLowStockValue.setText(FormatUtil.formatNumber(statService.getLowStockCount(5)) + " sp");
 
-        // Reload Top Selling
         topProductsTableModel.setRowCount(0);
         List<StatisticsService.TopProductItem> topItems = admin ? statService.getTopSellingProducts(5) : List.of();
         for (StatisticsService.TopProductItem item : topItems) {
@@ -175,7 +168,6 @@ public class DashboardPanel extends JPanel {
             });
         }
 
-        // Reload Low Stock
         lowStockTableModel.setRowCount(0);
         List<Product> lowList = appController.getProductService().getLowStockProducts(5);
         for (Product p : lowList) {

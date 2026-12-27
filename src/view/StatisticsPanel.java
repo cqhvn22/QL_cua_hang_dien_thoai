@@ -54,7 +54,6 @@ public class StatisticsPanel extends JPanel {
         setBackground(UIStyle.BG_MAIN);
         setBorder(new EmptyBorder(15, 20, 15, 20));
 
-        // Top Header + Filter
         JPanel topHeader = new JPanel(new BorderLayout(10, 10));
         topHeader.setOpaque(false);
 
@@ -102,11 +101,9 @@ public class StatisticsPanel extends JPanel {
         filters.add(lookup);
         add(filters, BorderLayout.NORTH);
 
-        // Center Content
         JPanel centerPanel = new JPanel(new BorderLayout(15, 15));
         centerPanel.setOpaque(false);
 
-        // Metric Summary Cards
         JPanel metricsPanel = Page.grid(590,3,1,8);
         metricsPanel.setOpaque(false);
         metricsPanel.setPreferredSize(new Dimension(0, 90));
@@ -137,15 +134,12 @@ public class StatisticsPanel extends JPanel {
         summary.add(chart, BorderLayout.SOUTH);
         centerPanel.add(summary, BorderLayout.NORTH);
 
-        // Tables Split (Left: Invoices & Details, Right: Top Products)
         JPanel tablesGrid = Page.grid(840,2,1,12);
         tablesGrid.setOpaque(false);
 
-        // Left Container: Invoices and their items
         JPanel leftContainer = new JPanel(new GridLayout(2, 1, 0, 10));
         leftContainer.setOpaque(false);
 
-        // Invoice list
         JPanel invCard = UIStyle.createCardPanel();
         invCard.setLayout(new BorderLayout(8, 8));
         JLabel lblInvTitle = new JLabel("Hóa đơn trong kỳ");
@@ -182,7 +176,6 @@ public class StatisticsPanel extends JPanel {
         invCard.add(new JScrollPane(tblInvoices), BorderLayout.CENTER);
         leftContainer.add(invCard);
 
-        // Selected Invoice Details
         JPanel detailCard = UIStyle.createCardPanel();
         detailCard.setLayout(new BorderLayout(8, 8));
         JLabel lblDetTitle = new JLabel("Chi tiết hóa đơn");
@@ -202,7 +195,6 @@ public class StatisticsPanel extends JPanel {
         detailCard.add(new JScrollPane(tblInvoiceDetails), BorderLayout.CENTER);
         leftContainer.add(detailCard);
 
-        // Right Container: Top Selling
         JPanel rightCard = UIStyle.createCardPanel();
         rightCard.setLayout(new BorderLayout(8, 8));
         JLabel lblTopTitle = new JLabel("Bán chạy trong kỳ · Trước giảm giá");
@@ -272,11 +264,11 @@ public class StatisticsPanel extends JPanel {
         LocalDate fromDate = null;
         LocalDate toDate = LocalDate.now();
 
-        if (filterIndex == 1) { // Hôm nay
+        if (filterIndex == 1) {
             fromDate = LocalDate.now();
-        } else if (filterIndex == 2) { // 7 ngày qua
+        } else if (filterIndex == 2) {
             fromDate = LocalDate.now().minusDays(6);
-        } else if (filterIndex == 3) { // Tháng này
+        } else if (filterIndex == 3) {
             fromDate = LocalDate.now().withDayOfMonth(1);
         }
 
@@ -289,7 +281,6 @@ public class StatisticsPanel extends JPanel {
                         java.util.Objects.toString(i.getCustomerPhone(), "")).toLowerCase(java.util.Locale.ROOT)
                         .contains(keyword)).toList();
         chart.showInvoices(invoices);
-        // Calculate metrics
         double totalRev = 0;
         int totalItems = 0;
 
@@ -315,7 +306,6 @@ public class StatisticsPanel extends JPanel {
 
         detailTableModel.setRowCount(0);
 
-        // Reload Top Selling
         topProductsTableModel.setRowCount(0);
         List<StatisticsService.TopProductItem> topItems = appController.getStatisticsService().getTopSellingProducts(invoices,10);
         for (StatisticsService.TopProductItem item : topItems) {

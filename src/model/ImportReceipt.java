@@ -11,7 +11,7 @@ public class ImportReceipt implements Serializable {
     private String id;
     private LocalDateTime importDate;
     private String supplier;
-    private String createdBy; // username
+    private String createdBy;
     private double totalAmount;
     private List<ImportDetail> details;
 

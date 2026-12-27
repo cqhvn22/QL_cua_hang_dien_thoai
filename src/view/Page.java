@@ -4,7 +4,6 @@ import javax.swing.*;
 import java.awt.*;
 
 
-/** A page tracks the viewport until the controls would be squeezed out. */
 final class Page extends JPanel implements Scrollable {
     private final int split, normalHeight, narrowHeight;
 
@@ -37,7 +36,6 @@ final class Page extends JPanel implements Scrollable {
         return Math.max(32, (orientation == SwingConstants.VERTICAL ? r.height : r.width) - 45);
     }
 
-    // A single row on a large monitor, fewer columns on smaller windows.
     static JPanel grid(int threshold, int columns, int compactColumns, int gap) {
         JPanel panel = new JPanel(new GridLayout(0, columns, gap, gap)) {
             @Override public void doLayout() {

@@ -24,7 +24,6 @@ public class DataInitializer {
     public static void initializeSampleData(UserRepository userRepo, ProductRepository productRepo,
                                            CustomerRepository customerRepo, ImportReceiptRepository importRepo,
                                            InvoiceRepository invoiceRepo) {
-        // 1. Users
         List<User> userRows = new ArrayList<>();
         {
             userRows.add(new User("admin", Passwords.hash("admin123"), "Nguyễn Quản Trị", Role.ADMIN, "0988888888", "admin@techstore.vn"));
@@ -32,7 +31,6 @@ public class DataInitializer {
             System.out.println("Đã khởi tạo tài khoản mẫu");
         }
 
-        // 2. Products
         List<Product> productRows = new ArrayList<>();
         {
             productRows.add(new Product("DT01", "iPhone 15 Pro Max 256GB", "Apple", 29990000, 26000000, 15, "Titan Tự Nhiên, Chip A17 Pro"));
@@ -45,7 +43,6 @@ public class DataInitializer {
             System.out.println("Đã khởi tạo danh sách sản phẩm mẫu.");
         }
 
-        // 3. Customers
         List<Customer> customerRows = new ArrayList<>();
         {
             customerRows.add(new Customer("KH01", "Nguyễn Văn An", "0987654321", "an.nguyen@gmail.com", "Số 12 Cầu Giấy, Hà Nội"));
@@ -54,7 +51,6 @@ public class DataInitializer {
             System.out.println("Đã khởi tạo danh sách khách hàng mẫu.");
         }
 
-        // 4. Sample Import Receipt
         List<ImportReceipt> importRows = new ArrayList<>();
         {
             ImportReceipt receipt = new ImportReceipt("PN001", "Tổng kho phân phối FPT Synnex", "admin");
@@ -64,7 +60,6 @@ public class DataInitializer {
             importRows.add(receipt);
         }
 
-        // 5. Sample Invoices
         List<Invoice> invoiceRows = new ArrayList<>();
         {
             Invoice inv1 = new Invoice("HD001", "KH01", "Nguyễn Văn An", "0987654321", "nhanvien");

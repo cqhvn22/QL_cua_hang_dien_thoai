@@ -10,7 +10,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 
-/** Daily receipts after discount. Each column represents one trading day. */
 final class RevenueChart extends JPanel {
     private final NavigableMap<LocalDate,Double> totals = new TreeMap<>();
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yy");

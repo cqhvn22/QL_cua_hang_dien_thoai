@@ -29,7 +29,6 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(Math.min(355,area.width), Math.min(320,area.height)));
         setLocationRelativeTo(null);
 
-        // Root CardLayout (Login -> Main App Layout)
         rootCardLayout = new CardLayout();
         rootPanel = new JPanel(rootCardLayout);
 
@@ -41,7 +40,6 @@ public class MainFrame extends JFrame {
 
         setContentPane(rootPanel);
 
-        // Show login by default
         showCard("LOGIN");
     }
 

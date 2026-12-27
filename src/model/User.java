@@ -84,7 +84,6 @@ public class User implements Serializable {
         this.createdAt = createdAt;
     }
 
-    // Old serialized users lack these flags and therefore remain active.
     private boolean locked;
     private boolean temporary;
 

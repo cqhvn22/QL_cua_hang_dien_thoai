@@ -28,13 +28,11 @@ import java.util.List;
 public class SalesPanel extends JPanel {
     private final AppController appController;
 
-    // Left: Product Catalog Selection
     private JTextField txtSearchProduct;
     private JTable tblProducts;
     private DefaultTableModel productTableModel;
     private JSpinner spQuantity;
 
-    // Right: Customer & Invoice Cart
     private JTextField txtInvoiceId;
     private JComboBox<Customer> cbCustomer;
     private JTextField txtCustomerPhone;
@@ -44,7 +42,6 @@ public class SalesPanel extends JPanel {
     private DefaultTableModel cartTableModel;
     private final List<InvoiceDetail> cartItems = new ArrayList<>();
 
-    // Calculation fields
     private JLabel lblTotalAmount;
     private JTextField txtDiscount;
     private JLabel lblFinalAmount;
@@ -65,7 +62,6 @@ public class SalesPanel extends JPanel {
         setBackground(UIStyle.BG_MAIN);
         setBorder(new EmptyBorder(15, 20, 15, 20));
 
-        // Top Title
         JLabel lblTitle = new JLabel("Bán hàng");
         lblTitle.setFont(UIStyle.FONT_TITLE);
         lblTitle.setForeground(UIStyle.TEXT_MAIN);
@@ -80,11 +76,9 @@ public class SalesPanel extends JPanel {
         });
         add(Page.toolbar(lblTitle, retry, 0), BorderLayout.NORTH);
 
-        // Center Split (Left: Products, Right: Cart & Payment)
         JPanel splitPanel = Page.grid(850,2,1,12);
         splitPanel.setOpaque(false);
 
-        // --- LEFT PANEL: Product Catalog ---
         JPanel leftCard = UIStyle.createCardPanel();
         leftCard.setLayout(new BorderLayout(10, 10));
 
@@ -111,7 +105,6 @@ public class SalesPanel extends JPanel {
 
         leftCard.add(leftTop, BorderLayout.NORTH);
 
-        // Product Table
         String[] prodCols = {"Mã SP", "Tên điện thoại", "Hãng", "Giá bán", "Tồn kho"};
         productTableModel = new DefaultTableModel(prodCols, 0) {
             @Override
@@ -122,7 +115,6 @@ public class SalesPanel extends JPanel {
         tblProducts = new JTable(productTableModel);
         UIStyle.styleTable(tblProducts);
 
-        // Double click to add
         tblProducts.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -134,11 +126,9 @@ public class SalesPanel extends JPanel {
 
         leftCard.add(new JScrollPane(tblProducts), BorderLayout.CENTER);
 
-        // Add to Cart Action Row
         JPanel leftBottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
         leftBottom.setOpaque(false);
         spQuantity = new JSpinner(new SpinnerNumberModel(1, 1, 100, 1));
-        // Keep invalid input visible until addToCart validates the entire text.
         var quantityField = ((JSpinner.DefaultEditor) spQuantity.getEditor()).getTextField();
         quantityField.setFocusLostBehavior(JFormattedTextField.PERSIST);
         spQuantity.setFont(UIStyle.FONT_BOLD);
@@ -152,11 +142,9 @@ public class SalesPanel extends JPanel {
         leftBottom.add(btnAddToCart);
         leftCard.add(leftBottom, BorderLayout.SOUTH);
 
-        // --- RIGHT PANEL: Cart & Invoice Checkout ---
         JPanel rightCard = UIStyle.createCardPanel();
         rightCard.setLayout(new BorderLayout(10, 10));
 
-        // Invoice Header Details
         JPanel rightTop = new JPanel(new GridLayout(2, 2, 8, 4));
         rightTop.setOpaque(false);
 
@@ -178,7 +166,6 @@ public class SalesPanel extends JPanel {
 
         rightCard.add(rightTop, BorderLayout.NORTH);
 
-        // Cart Table
         String[] cartCols = {"STT", "Tên điện thoại", "Đơn giá", "SL", "Thành tiền"};
         cartTableModel = new DefaultTableModel(cartCols, 0) {
             @Override
@@ -190,11 +177,9 @@ public class SalesPanel extends JPanel {
         UIStyle.styleTable(tblCart);
         rightCard.add(new JScrollPane(tblCart), BorderLayout.CENTER);
 
-        // Bottom Calculation & Checkout
         JPanel rightBottom = new JPanel(new BorderLayout(8, 8));
         rightBottom.setOpaque(false);
 
-        // Remove item from cart button
         JButton btnRemoveCart = UIStyle.createDangerButton("Bỏ khỏi giỏ");
         btnRemoveCart.addActionListener(e -> removeFromCart());
         JButton btnClearCart = UIStyle.createSecondaryButton("Xóa hết giỏ");
@@ -209,7 +194,6 @@ public class SalesPanel extends JPanel {
         cartActions.add(btnClearCart);
         rightBottom.add(cartActions, BorderLayout.NORTH);
 
-        // Calculations Grid
         JPanel calcGrid = new JPanel(new GridLayout(3, 2, 8, 2));
         calcGrid.setOpaque(false);
         calcGrid.setBorder(new CompoundBorder(new LineBorder(UIStyle.BORDER_COLOR, 1), new EmptyBorder(4, 9, 4, 9)));
@@ -240,7 +224,6 @@ public class SalesPanel extends JPanel {
         calcGrid.add(lblFinalAmount);
         rightBottom.add(calcGrid, BorderLayout.CENTER);
 
-        // Checkout button
         btnCheckout = UIStyle.createSuccessButton("Thanh toán và xuất hóa đơn");
         btnCheckout.setEnabled(false);
         btnCheckout.setFont(new Font("Segoe UI", Font.BOLD, 15));
@@ -250,7 +233,6 @@ public class SalesPanel extends JPanel {
 
         rightCard.add(rightBottom, BorderLayout.SOUTH);
 
-        // When panels stack, jump directly to the cart and back without scrolling the entire catalog.
         JButton goToCart = UIStyle.createSecondaryButton("Xem giỏ ↓");
         goToCart.addActionListener(e -> rightCard.scrollRectToVisible(new Rectangle(0,0,1,85)));
         JButton back = UIStyle.createSecondaryButton("↑ Chọn thêm");
@@ -272,7 +254,6 @@ public class SalesPanel extends JPanel {
         bottom.add(leftBottom);
         bottom.add(jump,BorderLayout.SOUTH);
         leftCard.add(bottom,BorderLayout.SOUTH);
-        // Add to main split
         splitPanel.add(leftCard);
         splitPanel.add(rightCard);
         add(splitPanel, BorderLayout.CENTER);
@@ -345,7 +326,6 @@ public class SalesPanel extends JPanel {
             if (qtyToBuy > maximum) throw new ValidationException("Mỗi lần thêm tối đa " + maximum + " chiếc.");
             spQuantity.setValue(qtyToBuy);
 
-            // Check if already in cart
             InvoiceDetail existing = null;
             for (InvoiceDetail d : cartItems) {
                 if (d.getProductId().equalsIgnoreCase(productId)) {

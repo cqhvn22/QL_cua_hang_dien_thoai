@@ -8,9 +8,9 @@ public class Product implements Serializable {
     private String id;
     private String name;
     private String brand;
-    private double price;       // Giá bán
-    private double costPrice;   // Giá vốn nhập
-    private int stockQuantity;  // Tồn kho
+    private double price;
+    private double costPrice;
+    private int stockQuantity;
     private String description;
 
     public Product() {}

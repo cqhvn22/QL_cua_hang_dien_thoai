@@ -117,7 +117,6 @@ final class AccountForms {
                 service.resetPassword(username, form.checkedPassword()));
     }
 
-    // A temporary password never opens the main workspace until the replacement is saved.
     static User change(Component parent, UserService service, String username, String initial) {
         AccountForms form = new AccountForms();
         JPasswordField old = UIStyle.createPasswordField();

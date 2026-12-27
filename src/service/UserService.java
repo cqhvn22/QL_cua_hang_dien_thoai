@@ -27,7 +27,6 @@ public class UserService {
         public TemporaryPassword() { super("Hãy đổi mật khẩu tạm trước khi tiếp tục."); }
     }
 
-    // The staff directory must not expose a password, a hash or a live repository object.
     public record Profile(String username, String fullName, String phone, String email, Role role,
                           LocalDateTime createdAt, boolean locked, boolean temporary) {
         public String status() {

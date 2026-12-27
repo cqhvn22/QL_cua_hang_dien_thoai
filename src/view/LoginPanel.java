@@ -25,9 +25,8 @@ public class LoginPanel extends JPanel {
 
     private void initComponents() {
         setLayout(new GridBagLayout());
-        setBackground(UIStyle.SIDEBAR_BG); // Light slate
+        setBackground(UIStyle.SIDEBAR_BG);
 
-        // Main Login Card
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBackground(Color.WHITE);
@@ -37,7 +36,6 @@ public class LoginPanel extends JPanel {
         ));
         card.setPreferredSize(new Dimension(311, 396));
 
-        // Brand Header
         JLabel lblLogo = new JLabel("TECHSTORE");
         lblLogo.setFont(new Font("Segoe UI", Font.BOLD, 26));
         lblLogo.setForeground(UIStyle.PRIMARY);
@@ -53,7 +51,6 @@ public class LoginPanel extends JPanel {
         lblTitle.setForeground(UIStyle.TEXT_MAIN);
         lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // Form Fields - Sát vào lề trái của ô nhập liệu
         JLabel lblUser = new JLabel("Tên đăng nhập:");
         lblUser.setFont(UIStyle.FONT_BOLD);
         lblUser.setForeground(UIStyle.TEXT_MAIN);
@@ -78,24 +75,20 @@ public class LoginPanel extends JPanel {
         txtPassword.setAlignmentX(Component.CENTER_ALIGNMENT);
 
 
-        // Error message label
         lblError = new JLabel(" ");
         lblError.setFont(UIStyle.FONT_SMALL);
         lblError.setForeground(UIStyle.DANGER);
         lblError.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // Login Button
         JButton btnLogin = UIStyle.createPrimaryButton("Đăng nhập");
         btnLogin.setFont(new Font("Segoe UI", Font.BOLD, 14));
         btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
         btnLogin.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // Actions
         btnLogin.addActionListener(e -> performLogin());
         txtPassword.addActionListener(e -> performLogin());
         txtUsername.addActionListener(e -> performLogin());
 
-        // Add to Card
         card.add(lblLogo);
         card.add(Box.createVerticalStrut(4));
         card.add(lblSub);

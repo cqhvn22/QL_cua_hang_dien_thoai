@@ -13,33 +13,31 @@ import java.awt.event.MouseEvent;
 
 public class UIStyle {
 
-    // Color Palette
-    public static final Color PRIMARY = new Color(38, 89, 207);      // Indigo #4F46E5
-    public static final Color PRIMARY_HOVER = new Color(29, 69, 164); // Darker Indigo #4338CA
-    public static final Color PRIMARY_LIGHT = new Color(238, 242, 255); // Light Indigo
+    public static final Color PRIMARY = new Color(38, 89, 207);
+    public static final Color PRIMARY_HOVER = new Color(29, 69, 164);
+    public static final Color PRIMARY_LIGHT = new Color(238, 242, 255);
 
-    public static final Color SECONDARY = new Color(100, 116, 139);   // Slate
-    public static final Color SUCCESS = new Color(5, 124, 100);     // Emerald #10B981
+    public static final Color SECONDARY = new Color(100, 116, 139);
+    public static final Color SUCCESS = new Color(5, 124, 100);
     public static final Color SUCCESS_HOVER = new Color(4, 98, 81);
-    public static final Color DANGER = new Color(187, 48, 66);        // Rose/Red #EF4444
+    public static final Color DANGER = new Color(187, 48, 66);
     public static final Color DANGER_HOVER = new Color(220, 38, 38);
-    public static final Color WARNING = new Color(245, 158, 11);     // Amber #F59E0B
-    public static final Color INFO = new Color(14, 165, 233);        // Sky #0EA5E9
+    public static final Color WARNING = new Color(245, 158, 11);
+    public static final Color INFO = new Color(14, 165, 233);
 
-    public static final Color SIDEBAR_BG = new Color(19, 37, 64);     // Slate 900 #0F172A
-    public static final Color SIDEBAR_HOVER = new Color(30, 41, 59);  // Slate 800
-    public static final Color SIDEBAR_ACTIVE = new Color(38, 89, 207); // Active Item Indigo
-    public static final Color SIDEBAR_TEXT = new Color(226, 232, 240); // Slate 200
-    public static final Color SIDEBAR_MUTED = new Color(148, 163, 184);// Slate 400
+    public static final Color SIDEBAR_BG = new Color(19, 37, 64);
+    public static final Color SIDEBAR_HOVER = new Color(30, 41, 59);
+    public static final Color SIDEBAR_ACTIVE = new Color(38, 89, 207);
+    public static final Color SIDEBAR_TEXT = new Color(226, 232, 240);
+    public static final Color SIDEBAR_MUTED = new Color(148, 163, 184);
 
-    public static final Color BG_MAIN = new Color(242, 246, 251);     // Slate 50 #F8FAFC
+    public static final Color BG_MAIN = new Color(242, 246, 251);
     public static final Color CARD_BG = Color.WHITE;
-    public static final Color BORDER_COLOR = new Color(226, 232, 240); // Slate 200
+    public static final Color BORDER_COLOR = new Color(226, 232, 240);
 
-    public static final Color TEXT_MAIN = new Color(19, 37, 64);      // Slate 900
-    public static final Color TEXT_MUTED = new Color(100, 116, 139);  // Slate 500
+    public static final Color TEXT_MAIN = new Color(19, 37, 64);
+    public static final Color TEXT_MUTED = new Color(100, 116, 139);
 
-    // Fonts
     public static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 22);
     public static final Font FONT_SUBTITLE = new Font("Segoe UI", Font.BOLD, 16);
     public static final Font FONT_HEADER = new Font("Segoe UI", Font.BOLD, 14);
@@ -95,7 +93,7 @@ public class UIStyle {
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
                 if (!isEnabled()) {
-                    g2.setColor(new Color(203, 213, 225)); // Disabled gray
+                    g2.setColor(new Color(203, 213, 225));
                 } else if (isHovered) {
                     g2.setColor(hoverBg);
                 } else {
@@ -104,7 +102,6 @@ public class UIStyle {
 
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
 
-                // Optional subtle border for light buttons
                 if (bg.equals(new Color(241, 245, 249)) || bg.equals(Color.WHITE)) {
                     g2.setColor(BORDER_COLOR);
                     g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);

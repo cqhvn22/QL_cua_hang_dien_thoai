@@ -26,7 +26,7 @@ public final class Passwords {
     public static boolean encoded(String stored) { return stored.startsWith(PREFIX); }
 
     public static boolean matches(String input, String stored) {
-        if (!encoded(stored)) return stored.equals(input); // Existing local accounts migrate after login.
+        if (!encoded(stored)) return stored.equals(input);
         String[] parts = stored.substring(PREFIX.length()).split(":");
         var dec = Base64.getDecoder();
         return parts.length == 2 && MessageDigest.isEqual(derive(input, dec.decode(parts[0])), dec.decode(parts[1]));

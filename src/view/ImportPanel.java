@@ -23,7 +23,6 @@ public class ImportPanel extends JPanel {
 
     private JTabbedPane tabbedPane;
 
-    // --- Tab 1: Create Import Receipt ---
     private JTextField txtReceiptId;
     private JTextField txtSupplier;
     private JComboBox<Product> cbProducts;
@@ -35,7 +34,6 @@ public class ImportPanel extends JPanel {
     private JTable tblImportItems;
     private final List<ImportDetail> currentDetails = new ArrayList<>();
 
-    // --- Tab 2: Import History ---
     private DefaultTableModel historyTableModel;
     private JTable tblHistory;
     private DefaultTableModel historyDetailTableModel;
@@ -60,11 +58,9 @@ public class ImportPanel extends JPanel {
         tabbedPane.setFont(UIStyle.FONT_BOLD);
         tabbedPane.setBackground(Color.WHITE);
 
-        // Tab 1: Lập phiếu nhập mới
         JPanel tabCreate = createTabNewImport();
         tabbedPane.addTab("Lập phiếu nhập hàng", tabCreate);
 
-        // Tab 2: Lịch sử nhập hàng
         JPanel tabHistory = createTabImportHistory();
         tabbedPane.addTab("Lịch sử nhập hàng", tabHistory);
 
@@ -76,7 +72,6 @@ public class ImportPanel extends JPanel {
         panel.setBackground(UIStyle.BG_MAIN);
         panel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        // Top info card
         JPanel topCard = UIStyle.createCardPanel();
         topCard.setLayout(new GridLayout(1, 2, 12, 0));
 
@@ -90,11 +85,9 @@ public class ImportPanel extends JPanel {
 
         panel.add(topCard, BorderLayout.NORTH);
 
-        // Center item selection + Table
         JPanel centerCard = UIStyle.createCardPanel();
         centerCard.setLayout(new BorderLayout(10, 10));
 
-        // Add item row
         JPanel itemInputPanel = new JPanel(new BorderLayout(8,6));
         itemInputPanel.setOpaque(false);
 
@@ -135,7 +128,6 @@ public class ImportPanel extends JPanel {
 
         centerCard.add(itemInputPanel, BorderLayout.NORTH);
 
-        // Table
         String[] columns = {"STT", "Mã SP", "Tên điện thoại", "Số lượng", "Giá nhập", "Thành tiền"};
         importItemTableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -147,7 +139,6 @@ public class ImportPanel extends JPanel {
         UIStyle.styleTable(tblImportItems);
         centerCard.add(new JScrollPane(tblImportItems), BorderLayout.CENTER);
 
-        // Bottom Summary & Actions
         JPanel bottomPanel = new JPanel(new BorderLayout(10, 10));
         bottomPanel.setOpaque(false);
 
@@ -182,7 +173,6 @@ public class ImportPanel extends JPanel {
         panel.setBackground(UIStyle.BG_MAIN);
         panel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        // Left Table: Receipts list
         JPanel leftCard = UIStyle.createCardPanel();
         leftCard.setLayout(new BorderLayout(10, 10));
         JLabel lblLeft = new JLabel("Danh sách các phiếu đã nhập");
@@ -206,7 +196,6 @@ public class ImportPanel extends JPanel {
         });
         leftCard.add(new JScrollPane(tblHistory), BorderLayout.CENTER);
 
-        // Right Table: Items in selected receipt
         JPanel rightCard = UIStyle.createCardPanel();
         rightCard.setLayout(new BorderLayout(10, 10));
         JLabel lblRight = new JLabel("Chi tiết sản phẩm trong phiếu nhập");
@@ -268,7 +257,6 @@ public class ImportPanel extends JPanel {
             txtImportPrice.setText("");
         }
 
-        // Load history receipts
         historyTableModel.setRowCount(0);
         List<ImportReceipt> receipts = appController.getImportService().getAllReceipts();
         for (ImportReceipt ir : receipts) {
@@ -294,7 +282,6 @@ public class ImportPanel extends JPanel {
             int qty = ValidationUtil.validateStrictPositiveInt(txtQuantity.getText(), "Số lượng");
             double price = ValidationUtil.validatePositiveNumber(txtImportPrice.getText(), "Giá nhập");
 
-            // Only merge consecutive lots so the last purchase price stays in order.
             if (!currentDetails.isEmpty()) {
                 ImportDetail d = currentDetails.get(currentDetails.size() - 1);
                 if (d.getProductId().equalsIgnoreCase(p.getId()) && d.getImportPrice() == price) {
