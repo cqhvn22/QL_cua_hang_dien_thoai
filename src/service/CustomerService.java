@@ -33,6 +33,8 @@ public class CustomerService {
 
     public void addCustomer(Customer customer) throws ValidationException, DuplicateIdException {
         validateCustomer(customer);
+        if ("KH_LE".equalsIgnoreCase(customer.getId().trim()))
+            throw new ValidationException("Mã KH_LE dành cho khách lẻ. Hãy chọn mã khác.");
 
         if (customerRepository.existsById(customer.getId())) {
             throw new DuplicateIdException("Mã khách hàng '" + customer.getId() + "' đã tồn tại!");

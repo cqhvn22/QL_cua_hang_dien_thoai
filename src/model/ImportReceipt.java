@@ -29,6 +29,15 @@ public class ImportReceipt implements Serializable {
         this.totalAmount = 0;
     }
 
+    public ImportReceipt copy() {
+        ImportReceipt result = new ImportReceipt(id, supplier, createdBy);
+        result.importDate = importDate;
+        result.totalAmount = totalAmount;
+        for (ImportDetail d : details)
+            result.details.add(new ImportDetail(d.getProductId(), d.getProductName(), d.getQuantity(), d.getImportPrice()));
+        return result;
+    }
+
     public String getId() {
         return id;
     }

@@ -25,6 +25,10 @@ public class Product implements Serializable {
         this.description = description;
     }
 
+    public Product copy() {
+        return new Product(id, name, brand, price, costPrice, stockQuantity, description);
+    }
+
     public String getId() {
         return id;
     }

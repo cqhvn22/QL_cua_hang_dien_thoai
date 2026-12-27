@@ -4,6 +4,9 @@ import model.Product;
 import java.util.*;
 
 public class ProductRepository extends FileRepository<Product> {
+    @Override
+    protected Product copy(Product row) { return row.copy(); }
+
     public ProductRepository() {
         super("products.dat", Product.class, Product::getId);
     }

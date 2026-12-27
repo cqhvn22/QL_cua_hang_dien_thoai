@@ -56,6 +56,14 @@ public class UserService {
         return user;
     }
 
+    User requireSession() throws ValidationException {
+        User actor = session.get();
+        if (actor == null || actor.isLocked() || actor.isTemporary() || actor.getRole() == null
+                || actor.getUsername() == null || actor.getUsername().isBlank())
+            throw new ValidationException("Vui lòng đăng nhập lại để tiếp tục.");
+        return actor;
+    }
+
     private User requireAdmin() {
         User actor = session.get();
         if (actor == null || actor.getRole() != Role.ADMIN || actor.isLocked() || actor.isTemporary())

@@ -222,19 +222,22 @@ public class CustomerPanel extends JPanel {
 
     private void selectCustomerFromTable() {
         int selectedRow = tblCustomer.getSelectedRow();
-        if (selectedRow >= 0) {
-            String id = (String) tableModel.getValueAt(selectedRow, 0);
-            try {
-                Customer c = appController.getCustomerService().getCustomerById(id);
-                txtId.setText(c.getId());
-                txtId.setEnabled(false); // Lock ID
-                txtName.setText(c.getName());
-                txtPhone.setText(c.getPhone());
-                txtEmail.setText(c.getEmail() != null ? c.getEmail() : "");
-                txtAddress.setText(c.getAddress() != null ? c.getAddress() : "");
-            } catch (NotFoundException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
-            }
+        if (selectedRow < 0) {
+            if (!txtId.isEnabled()) clearForm();
+            return;
+        }
+        String id = (String) tableModel.getValueAt(selectedRow, 0);
+        try {
+            Customer c = appController.getCustomerService().getCustomerById(id);
+            txtId.setText(c.getId());
+            txtId.setEnabled(false); // Lock ID
+            txtName.setText(c.getName());
+            txtPhone.setText(c.getPhone());
+            txtEmail.setText(c.getEmail() != null ? c.getEmail() : "");
+            txtAddress.setText(c.getAddress() != null ? c.getAddress() : "");
+        } catch (NotFoundException ex) {
+            clearForm();
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -262,7 +265,7 @@ public class CustomerPanel extends JPanel {
     private void updateCustomer() {
         try {
             String id = txtId.getText().trim();
-            if (id.isEmpty()) {
+            if (!isSelectedCustomer(id)) {
                 throw new ValidationException("Vui lòng chọn một khách hàng từ bảng để cập nhật!");
             }
             String name = txtName.getText().trim();
@@ -283,6 +286,11 @@ public class CustomerPanel extends JPanel {
         }
     }
 
+    private boolean isSelectedCustomer(String id) {
+        int row = tblCustomer.getSelectedRow();
+        return row >= 0 && id.equals(tableModel.getValueAt(row, 0));
+    }
+
     private void deleteCustomer() {
         if (!appController.isAdmin()) {
             JOptionPane.showMessageDialog(this, "Chỉ tài khoản Quản lý mới có quyền xóa khách hàng!", "Không có quyền", JOptionPane.WARNING_MESSAGE);
@@ -290,7 +298,7 @@ public class CustomerPanel extends JPanel {
         }
 
         String id = txtId.getText().trim();
-        if (id.isEmpty()) {
+        if (!isSelectedCustomer(id)) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn khách hàng cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
         }

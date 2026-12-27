@@ -21,8 +21,15 @@ public abstract class FileRepository<T extends Serializable> implements IReposit
     }
 
     private String key(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
-    public List<T> findAll() { return new ArrayList<>(rows.values()); }
-    public Optional<T> findById(String value) { return Optional.ofNullable(rows.get(key(value))); }
+    protected T copy(T row) { return row; }
+
+    public List<T> findAll() {
+        List<T> result = new ArrayList<>(rows.size());
+        for (T row : rows.values()) result.add(copy(row));
+        return result;
+    }
+
+    public Optional<T> findById(String value) { return Optional.ofNullable(rows.get(key(value))).map(this::copy); }
     public boolean existsById(String value) { return rows.containsKey(key(value)); }
 
     private FileIOUtil.Change change(Map<String,T> next) {
@@ -31,7 +38,7 @@ public abstract class FileRepository<T extends Serializable> implements IReposit
 
     public FileIOUtil.Change prepare(Collection<T> updates) {
         Map<String,T> next = new LinkedHashMap<>(rows);
-        for (T row : updates) next.put(key(id.apply(row)), row);
+        for (T row : updates) next.put(key(id.apply(row)), copy(row));
         return change(next);
     }
 

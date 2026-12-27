@@ -133,7 +133,7 @@ public class LoginPanel extends JPanel {
 
     private void performLogin() {
         String username = txtUsername.getText().trim();
-        String password = new String(txtPassword.getPassword()).trim();
+        String password = new String(txtPassword.getPassword());
 
         try {
             User user;

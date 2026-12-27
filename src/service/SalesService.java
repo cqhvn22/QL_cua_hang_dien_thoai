@@ -18,7 +18,10 @@ public class SalesService {
     private final InvoiceRepository invoiceRepository;
     private final ProductService productService;
 
-    public SalesService(InvoiceRepository invoiceRepository, ProductService productService) {
+    private final UserService userService;
+
+    public SalesService(InvoiceRepository invoiceRepository, ProductService productService, UserService userService) {
+        this.userService = userService;
         this.invoiceRepository = invoiceRepository;
         this.productService = productService;
     }
@@ -32,8 +35,16 @@ public class SalesService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn: " + id));
     }
 
-    public synchronized Invoice createInvoice(Invoice invoice)
+    public Invoice createInvoice(Invoice invoice)
             throws ValidationException, DuplicateIdException, InsufficientStockException, NotFoundException {
+        synchronized (productService) {
+            return saveInvoice(invoice);
+        }
+    }
+
+    private Invoice saveInvoice(Invoice invoice)
+            throws ValidationException, DuplicateIdException, InsufficientStockException, NotFoundException {
+        var actor = userService.requireSession();
         if (invoice == null) {
             throw new ValidationException("Thông tin hóa đơn không hợp lệ!");
         }
@@ -59,7 +70,7 @@ public class SalesService {
             String key = detail.getProductId().trim().toUpperCase(java.util.Locale.ROOT);
             Product product = changes.get(key);
             if (product == null) {
-                product = productService.stockCopy(key);
+                product = productService.getProductById(key);
                 changes.put(key, product);
             }
             if (product.getPrice() != detail.getUnitPrice())
@@ -71,12 +82,13 @@ public class SalesService {
             detail.setQuantity(detail.getQuantity());
             product.setStockQuantity(product.getStockQuantity() - detail.getQuantity());
         }
+        invoice.setSellerUsername(actor.getUsername());
         invoice.calculateTotal();
         if (!ValidationUtil.validMoney(invoice.getTotalAmount()) || !ValidationUtil.validMoney(invoice.getDiscount())
                 || invoice.getDiscount() > invoice.getTotalAmount())
             throw new ValidationException("Giảm giá phải từ 0 đến tổng tiền hàng.");
         FileIOUtil.commit(productService.prepareStock(changes.values()), invoiceRepository.prepare(List.of(invoice)));
-        try { exportInvoiceToTxt(invoice); }
+        try { writeInvoice(invoice); }
         catch (FileIOUtil.StorageException e) { throw new ExportFailed(invoice.getId(), e); }
         return invoice;
     }
@@ -93,7 +105,15 @@ public class SalesService {
             throw new ValidationException("Mã hóa đơn chỉ dùng chữ không dấu, số, gạch ngang hoặc gạch dưới.");
     }
 
-    public String exportInvoiceToTxt(Invoice invoice) throws ValidationException {
+    public String exportInvoiceToTxt(String id) throws ValidationException, NotFoundException {
+        var actor = userService.requireSession();
+        Invoice invoice = getInvoiceById(id);
+        if (actor.getRole() != model.Role.ADMIN && !actor.getUsername().equalsIgnoreCase(invoice.getSellerUsername()))
+            throw new ValidationException("Chỉ xuất lại được hóa đơn do bạn lập.");
+        return writeInvoice(invoice);
+    }
+
+    private String writeInvoice(Invoice invoice) throws ValidationException {
         validateFileId(invoice.getId());
         StringBuilder sb = new StringBuilder();
         sb.append("=====================================================\n");
@@ -106,25 +126,15 @@ public class SalesService {
         sb.append(String.format("Mã HĐ      : %s\n", invoice.getId()));
         sb.append(String.format("Ngày lập   : %s\n", FormatUtil.formatDateTime(invoice.getInvoiceDate())));
         sb.append(String.format("Khách hàng : %s\n", invoice.getCustomerName()));
-        sb.append(String.format("Số ĐT      : %s\n", invoice.getCustomerPhone() != null ? invoice.getCustomerPhone() : "---"));
+        String phone = invoice.getCustomerPhone();
+        sb.append(String.format("Số ĐT      : %s\n", phone == null || phone.isBlank() ? "---" : phone));
         sb.append(String.format("Thu ngân   : %s\n", invoice.getSellerUsername()));
         sb.append("-----------------------------------------------------\n");
-        sb.append(String.format("%-4s %-20s %-5s %-12s %-12s\n", "STT", "Tên sản phẩm", "SL", "Đơn giá", "Thành tiền"));
-        sb.append("-----------------------------------------------------\n");
-
         int index = 1;
         for (InvoiceDetail d : invoice.getDetails()) {
-            String pName = d.getProductName();
-            if (pName.length() > 18) {
-                pName = pName.substring(0, 15) + "...";
-            }
-            sb.append(String.format("%-4d %-20s %-5d %-12s %-12s\n",
-                    index++,
-                    pName,
-                    d.getQuantity(),
-                    FormatUtil.formatCurrency(d.getUnitPrice()),
-                    FormatUtil.formatCurrency(d.getTotalAmount())
-            ));
+            sb.append(String.format("%d. [%s] %s\n", index++, d.getProductId(), d.getProductName()));
+            sb.append(String.format("   %d x %s = %s\n", d.getQuantity(),
+                    FormatUtil.formatCurrency(d.getUnitPrice()), FormatUtil.formatCurrency(d.getTotalAmount())));
         }
 
         sb.append("-----------------------------------------------------\n");

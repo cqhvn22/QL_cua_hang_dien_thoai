@@ -36,7 +36,14 @@ class Check {
   test("TC02",rejects(DuplicateIdException.class,()->p.addProduct(prod("DT01")))&&st.getTotalProductsCount()==7,"DT01; size="+st.getTotalProductsCount());
   var bad=prod("EMPTY");bad.setName("");var neg=prod("NEG");neg.setPrice(-1);
   test("TC10",rejects(ValidationException.class,()->p.addProduct(bad))&&rejects(ValidationException.class,()->p.addProduct(neg))&&st.getTotalProductsCount()==7,"empty name and negative price");
-  var q=prod("TEST01");q.setPrice(11000000);p.addProduct(q);p.updateProduct(prod("TEST01"));
+  test("Guest ID",rejects(ValidationException.class,()->c.addCustomer(new Customer("kh_le","Demo","0900000000","",""))),
+       "walk-in customer ID is reserved");
+  var printed=Files.readString(Path.of(s.exportInvoiceToTxt("HD001")));
+  test("Full invoice name",printed.contains("[DT01] iPhone 15 Pro Max 256GB"),"model and storage visible");
+  var q=prod("TEST01");q.setPrice(11000000);p.addProduct(q);p.updateProduct(prod("TEST01"),q);
+  var original=p.getProductById("TEST01");
+  var edited=p.getProductById("TEST01");edited.setStockQuantity(99);
+  test("Stock guard",rejects(ValidationException.class,()->p.updateProduct(edited,original))&&stock()==5&&disk()==5,"manual edit rejected");
   test("TC11",p.searchProducts("test01").get(0).getPrice()==10000000&&p.searchProducts("Demo X").get(0).getId().equals("TEST01"),"11000000 -> 10000000, id/name");
   test("TC12",rejects(ValidationException.class,()->c.addCustomer(new Customer("C1","Demo","123","",""))),"phone 123");
   c.addCustomer(new Customer("C1","Demo","0900000000","",""));c.updateCustomer(new Customer("C1","Changed","0900000000","",""));
@@ -44,6 +51,7 @@ class Check {
   test("TC13",a.isAdmin()&&found&&c.searchCustomers("0900000000").isEmpty(),"add, edit, phone search, delete as admin");
   test("TC14",rejects(ValidationException.class,()->im.createImportReceipt(receipt("BAD",0,10)))&&rejects(ValidationException.class,()->im.createImportReceipt(receipt("BAD",1,-1)))&&stock()==5&&disk()==5,"qty 0 / negative cost, stock="+disk());
   int before=stock();im.createImportReceipt(receipt("PN_TEST",3,7200000));
+  test("Stale form",rejects(ValidationException.class,()->p.updateProduct(prod("TEST01"),original)),"old stock and cost rejected");
   test("TC03",before==5&&disk()==8&&im.getReceiptById("PN_TEST").getTotalAmount()==21600000&&p.getProductById("TEST01").getCostPrice()==7200000,"5 + 3 = "+disk()+", import total="+(long)im.getReceiptById("PN_TEST").getTotalAmount());
   test("TC04",rejects(InsufficientStockException.class,()->s.createInvoice(sale("NOS",9,0)))&&stock()==8&&disk()==8,"sell 9, stock="+disk());
   test("TC17",rejects(ValidationException.class,()->s.createInvoice(sale("EMPTY",0,0)))&&rejects(DuplicateIdException.class,()->s.createInvoice(sale("HD001",1,0)))&&disk()==8&&stock()==8,"empty cart and duplicate id, stock="+disk());
@@ -65,10 +73,30 @@ class Check {
   var v=sale("DUP",5,0);v.addDetail(new InvoiceDetail("TEST01","Demo X",5,10000000));int b=stock();
   try{s.createInvoice(v);log("duplicate lines accepted");}catch(AppException e){log("duplicate lines "+e);}
   test("TC18a",stock()==b&&disk()==b&&!new InvoiceRepository().existsById("DUP"),"5+5 before="+b+" after(memory)="+stock()+" disk="+disk());
-  init();var z=sale("NEG",1,-500000);boolean no=rejects(ValidationException.class,()->s.createInvoice(z));test("TC18b",no&&disk()==6,"discount=-500000 rejected, stock unchanged");
+  init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
+  var z=sale("NEG",1,-500000);boolean no=rejects(ValidationException.class,()->s.createInvoice(z));test("TC18b",no&&disk()==6,"discount=-500000 rejected, stock unchanged");
+  a.onLogout();
+  test("No session", rejects(ValidationException.class,()->s.createInvoice(sale("OFF",1,0)))
+       && rejects(ValidationException.class,()->im.createImportReceipt(receipt("OFF",1,1)))
+       && rejects(ValidationException.class,()->s.exportInvoiceToTxt("HD_TEST")) && disk()==6,"login required");
+  a.onLoginSuccess(a.getUserService().authenticate("nhanvien","123456"));
+  s.getInvoiceById("HD_TEST").setSellerUsername("nhanvien");
+  test("Owner check",rejects(ValidationException.class,()->s.exportInvoiceToTxt("HD_TEST")),"cannot forge owner");
+  var snapshot=p.getProductById("TEST01");
+  var incoming=receipt("STAFF_IN",1,7400000);
+  im.createImportReceipt(incoming);
+  var bill=s.createInvoice(sale("STAFF_OUT",1,0));
+  incoming.setCreatedBy("admin");bill.setSellerUsername("admin");
+  s.exportInvoiceToTxt("STAFF_OUT");
+  test("Session owner",im.getReceiptById("STAFF_IN").getCreatedBy().equals("nhanvien")
+       && Files.readString(Path.of("data/invoices/STAFF_OUT.txt")).contains("nhanvien"),"staff owns both documents");
+  test("Stale cost",stock()==6 && rejects(ValidationException.class,()->p.updateProduct(snapshot,snapshot))
+       && p.getProductById("TEST01").getCostPrice()==7400000,"stock restored, new cost preserved");
+  a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));
+  s.exportInvoiceToTxt("STAFF_OUT");
  }
  static void faults(String mode)throws Exception{
-  init();p.addProduct(prod("TEST01"));
+  init();a.onLoginSuccess(a.getUserService().authenticate("admin","admin123"));p.addProduct(prod("TEST01"));
   if(mode.equals("broken")){
    var f=Path.of("data/products.dat");Files.writeString(f,"invalid-test");
    boolean caught=rejects(util.FileIOUtil.StorageException.class,Check::init);
@@ -79,7 +107,7 @@ class Check {
   boolean txt=rejects(SalesService.ExportFailed.class,()->s.createInvoice(sale("FAILTXT",1,0)));
   test("TC20-TXT",txt && !Files.isRegularFile(out) && disk()==4 && new InvoiceRepository().existsById("FAILTXT"),"saved bill, export failure reported");
   Files.move(out,out.resolveSibling("blocked"));
-  s.exportInvoiceToTxt(s.getInvoiceById("FAILTXT"));
+  s.exportInvoiceToTxt("FAILTXT");
   test("TXT retry",Files.isRegularFile(out)&&disk()==4,"re-export without stock changes");
   var f=Path.of("data/invoices.dat");Files.move(f,f.resolveSibling("invoices-backup.dat"));Files.createDirectory(f);
   boolean dat=rejects(util.FileIOUtil.StorageException.class,()->s.createInvoice(sale("FAILDAT",1,0)));

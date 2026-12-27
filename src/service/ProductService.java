@@ -32,7 +32,7 @@ public class ProductService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm có mã: " + id));
     }
 
-    public void addProduct(Product product) throws ValidationException, DuplicateIdException {
+    public synchronized void addProduct(Product product) throws ValidationException, DuplicateIdException {
         validateProduct(product);
 
         if (productRepository.existsById(product.getId())) {
@@ -42,17 +42,22 @@ public class ProductService {
         productRepository.save(product);
     }
 
-    public void updateProduct(Product product) throws ValidationException, NotFoundException {
+    public synchronized void updateProduct(Product product, Product original) throws ValidationException, NotFoundException {
         validateProduct(product);
 
-        if (!productRepository.existsById(product.getId())) {
-            throw new NotFoundException("Không tìm thấy sản phẩm có mã '" + product.getId() + "' để cập nhật!");
+        Product current = getProductById(product.getId());
+        if (original == null || !current.getId().equals(original.getId())
+                || current.getStockQuantity() != original.getStockQuantity()
+                || current.getCostPrice() != original.getCostPrice() || current.getPrice() != original.getPrice()) {
+            throw new ValidationException("Giá hoặc tồn kho đã thay đổi. Vui lòng chọn lại sản phẩm.");
         }
+        if (current.getStockQuantity() != product.getStockQuantity())
+            throw new ValidationException("Không thể sửa tồn kho trực tiếp. Hãy lập chứng từ kho.");
 
         productRepository.update(product);
     }
 
-    public void deleteProduct(String id) throws NotFoundException, ValidationException {
+    public synchronized void deleteProduct(String id) throws NotFoundException, ValidationException {
         if (!admin.getAsBoolean()) throw new ValidationException("Chỉ quản lý được phép xóa.");
         if (referenced.test(id.trim())) throw new ValidationException("Mã đã có trong chứng từ. Hãy giữ lại để đối chiếu lịch sử.");
         if (!productRepository.existsById(id)) {
@@ -73,12 +78,6 @@ public class ProductService {
             }
         }
         return result;
-    }
-
-    Product stockCopy(String id) throws NotFoundException {
-        Product p = getProductById(id);
-        return new Product(p.getId(), p.getName(), p.getBrand(), p.getPrice(), p.getCostPrice(),
-                p.getStockQuantity(), p.getDescription());
     }
 
     util.FileIOUtil.Change prepareStock(java.util.Collection<Product> changes) throws ValidationException {

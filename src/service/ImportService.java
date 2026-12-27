@@ -15,7 +15,10 @@ public class ImportService {
     private final ImportReceiptRepository importReceiptRepository;
     private final ProductService productService;
 
-    public ImportService(ImportReceiptRepository importReceiptRepository, ProductService productService) {
+    private final UserService userService;
+
+    public ImportService(ImportReceiptRepository importReceiptRepository, ProductService productService, UserService userService) {
+        this.userService = userService;
         this.importReceiptRepository = importReceiptRepository;
         this.productService = productService;
     }
@@ -29,7 +32,16 @@ public class ImportService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy phiếu nhập: " + id));
     }
 
-    public synchronized void createImportReceipt(ImportReceipt receipt) throws ValidationException, DuplicateIdException, NotFoundException {
+    public void createImportReceipt(ImportReceipt receipt)
+            throws ValidationException, DuplicateIdException, NotFoundException {
+        synchronized (productService) {
+            saveReceipt(receipt);
+        }
+    }
+
+    private void saveReceipt(ImportReceipt receipt)
+            throws ValidationException, DuplicateIdException, NotFoundException {
+        var actor = userService.requireSession();
         if (receipt == null) {
             throw new ValidationException("Phiếu nhập không hợp lệ!");
         }
@@ -52,7 +64,7 @@ public class ImportService {
             String key = detail.getProductId().trim().toUpperCase(java.util.Locale.ROOT);
             Product product = changes.get(key);
             if (product == null) {
-                product = productService.stockCopy(key);
+                product = productService.getProductById(key);
                 changes.put(key, product);
             }
             if ((long) product.getStockQuantity() + detail.getQuantity() > Integer.MAX_VALUE)
@@ -63,6 +75,7 @@ public class ImportService {
             product.setStockQuantity(product.getStockQuantity() + detail.getQuantity());
             if (detail.getImportPrice() > 0) product.setCostPrice(detail.getImportPrice());
         }
+        receipt.setCreatedBy(actor.getUsername());
         receipt.calculateTotal();
         if (!ValidationUtil.validMoney(receipt.getTotalAmount()))
             throw new ValidationException("Tổng giá trị phiếu vượt giới hạn.");

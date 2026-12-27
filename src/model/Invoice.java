@@ -37,6 +37,17 @@ public class Invoice implements Serializable {
         this.finalAmount = 0;
     }
 
+    public Invoice copy() {
+        Invoice result = new Invoice(id, customerId, customerName, customerPhone, sellerUsername);
+        result.invoiceDate = invoiceDate;
+        result.discount = discount;
+        result.totalAmount = totalAmount;
+        result.finalAmount = finalAmount;
+        for (InvoiceDetail d : details)
+            result.details.add(new InvoiceDetail(d.getProductId(), d.getProductName(), d.getQuantity(), d.getUnitPrice()));
+        return result;
+    }
+
     public String getId() {
         return id;
     }

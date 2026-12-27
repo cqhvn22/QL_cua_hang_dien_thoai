@@ -30,6 +30,7 @@ public class ProductPanel extends JPanel {
     private JTextField txtPrice;
     private JTextField txtCostPrice;
     private JTextField txtStock;
+    private Product selectedProduct;
     private JTextField txtDescription;
 
     private JButton btnAdd;
@@ -238,21 +239,26 @@ public class ProductPanel extends JPanel {
 
     private void selectProductFromTable() {
         int selectedRow = tblProduct.getSelectedRow();
-        if (selectedRow >= 0) {
-            String id = (String) tableModel.getValueAt(selectedRow, 0);
-            try {
-                Product p = appController.getProductService().getProductById(id);
-                txtId.setText(p.getId());
-                txtId.setEnabled(false); // Lock ID on edit
-                txtName.setText(p.getName());
-                cbBrand.setSelectedItem(p.getBrand());
-                txtPrice.setText(String.valueOf((long) p.getPrice()));
-                txtCostPrice.setText(String.valueOf((long) p.getCostPrice()));
-                txtStock.setText(String.valueOf(p.getStockQuantity()));
-                txtDescription.setText(p.getDescription() != null ? p.getDescription() : "");
-            } catch (NotFoundException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
-            }
+        if (selectedRow < 0) {
+            if (!txtId.isEnabled()) clearForm();
+            return;
+        }
+        String id = (String) tableModel.getValueAt(selectedRow, 0);
+        try {
+            Product p = appController.getProductService().getProductById(id);
+            selectedProduct = p;
+            txtStock.setEditable(false);
+            txtId.setText(p.getId());
+            txtId.setEnabled(false); // Lock ID on edit
+            txtName.setText(p.getName());
+            cbBrand.setSelectedItem(p.getBrand());
+            txtPrice.setText(String.valueOf((long) p.getPrice()));
+            txtCostPrice.setText(String.valueOf((long) p.getCostPrice()));
+            txtStock.setText(String.valueOf(p.getStockQuantity()));
+            txtDescription.setText(p.getDescription() != null ? p.getDescription() : "");
+        } catch (NotFoundException ex) {
+            clearForm();
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -260,7 +266,7 @@ public class ProductPanel extends JPanel {
         try {
             String id = txtId.getText().trim();
             String name = txtName.getText().trim();
-            String brand = cbBrand.getSelectedItem() != null ? cbBrand.getSelectedItem().toString().trim() : "";
+            String brand = java.util.Objects.toString(cbBrand.getEditor().getItem(), "").trim();
             double price = ValidationUtil.validatePositiveNumber(txtPrice.getText(), "Giá bán");
             double costPrice = ValidationUtil.validatePositiveNumber(txtCostPrice.getText(), "Giá nhập");
             int stock = ValidationUtil.validatePositiveInt(txtStock.getText(), "Số lượng tồn");
@@ -279,21 +285,24 @@ public class ProductPanel extends JPanel {
         }
     }
 
+    private boolean isSelectedProduct(String id) {
+        return tblProduct.getSelectedRow() >= 0 && selectedProduct != null && selectedProduct.getId().equals(id);
+    }
+
     private void updateProduct() {
         try {
             String id = txtId.getText().trim();
-            if (id.isEmpty()) {
+            if (!isSelectedProduct(id)) {
                 throw new ValidationException("Vui lòng chọn một sản phẩm từ bảng để cập nhật!");
             }
             String name = txtName.getText().trim();
-            String brand = cbBrand.getSelectedItem() != null ? cbBrand.getSelectedItem().toString().trim() : "";
+            String brand = java.util.Objects.toString(cbBrand.getEditor().getItem(), "").trim();
             double price = ValidationUtil.validatePositiveNumber(txtPrice.getText(), "Giá bán");
             double costPrice = ValidationUtil.validatePositiveNumber(txtCostPrice.getText(), "Giá nhập");
-            int stock = ValidationUtil.validatePositiveInt(txtStock.getText(), "Số lượng tồn");
             String desc = txtDescription.getText().trim();
 
-            Product product = new Product(id, name, brand, price, costPrice, stock, desc);
-            appController.getProductService().updateProduct(product);
+            Product product = new Product(id, name, brand, price, costPrice, selectedProduct.getStockQuantity(), desc);
+            appController.getProductService().updateProduct(product, selectedProduct);
 
             JOptionPane.showMessageDialog(this, "Cập nhật thông tin sản phẩm thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
             clearForm();
@@ -312,7 +321,7 @@ public class ProductPanel extends JPanel {
         }
 
         String id = txtId.getText().trim();
-        if (id.isEmpty()) {
+        if (!isSelectedProduct(id)) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn sản phẩm cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -340,6 +349,8 @@ public class ProductPanel extends JPanel {
         cbBrand.setSelectedIndex(0);
         txtPrice.setText("");
         txtCostPrice.setText("");
+        selectedProduct = null;
+        txtStock.setEditable(true);
         txtStock.setText("");
         txtDescription.setText("");
         tblProduct.clearSelection();

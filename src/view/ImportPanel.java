@@ -250,14 +250,22 @@ public class ImportPanel extends JPanel {
     }
 
     public void loadData() {
-        // Load products to combobox
-        cbProducts.removeAllItems();
+        Product previous = (Product) cbProducts.getSelectedItem();
+        String draftPrice = txtImportPrice.getText();
         List<Product> products = appController.getProductService().getAllProducts();
-        for (Product p : products) {
-            cbProducts.addItem(p);
-        }
-        if (!products.isEmpty()) {
+        cbProducts.setModel(new DefaultComboBoxModel<>(products.toArray(Product[]::new)));
+        if (previous != null) {
+            Product current = products.stream().filter(p -> p.getId().equalsIgnoreCase(previous.getId()))
+                    .findFirst().orElse(null);
+            cbProducts.setSelectedItem(current);
+            if (current != null && current.getCostPrice() == previous.getCostPrice())
+                txtImportPrice.setText(draftPrice);
+            else if (current != null) onProductSelected();
+            else txtImportPrice.setText("");
+        } else if (!products.isEmpty()) {
             onProductSelected();
+        } else {
+            txtImportPrice.setText("");
         }
 
         // Load history receipts
@@ -286,12 +294,12 @@ public class ImportPanel extends JPanel {
             int qty = ValidationUtil.validateStrictPositiveInt(txtQuantity.getText(), "Số lượng");
             double price = ValidationUtil.validatePositiveNumber(txtImportPrice.getText(), "Giá nhập");
 
-            // Check if already in current list
-            for (ImportDetail d : currentDetails) {
+            // Only merge consecutive lots so the last purchase price stays in order.
+            if (!currentDetails.isEmpty()) {
+                ImportDetail d = currentDetails.get(currentDetails.size() - 1);
                 if (d.getProductId().equalsIgnoreCase(p.getId()) && d.getImportPrice() == price) {
                     if ((long)d.getQuantity()+qty > Integer.MAX_VALUE) throw new ValidationException("Số lượng quá lớn.");
                     d.setQuantity(d.getQuantity() + qty);
-                    d.setImportPrice(price);
                     refreshCurrentItemsTable();
                     return;
                 }
@@ -336,7 +344,6 @@ public class ImportPanel extends JPanel {
     private void saveImportReceipt() {
         String receiptId = txtReceiptId.getText().trim();
         String supplier = txtSupplier.getText().trim();
-        String createdBy = appController.getCurrentUser() != null ? appController.getCurrentUser().getUsername() : "admin";
 
         if (currentDetails.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Phiếu nhập chưa có sản phẩm nào!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -344,7 +351,7 @@ public class ImportPanel extends JPanel {
         }
 
         try {
-            ImportReceipt receipt = new ImportReceipt(receiptId, supplier, createdBy);
+            ImportReceipt receipt = new ImportReceipt(receiptId, supplier, null);
             for (ImportDetail d : currentDetails) {
                 receipt.addDetail(d);
             }
@@ -357,7 +364,11 @@ public class ImportPanel extends JPanel {
 
             resetCreateForm();
             loadData();
-            tabbedPane.setSelectedIndex(1); // Switch to history tab
+            onProductSelected();
+            tabbedPane.setSelectedIndex(1);
+            int row = historyTableModel.getRowCount() - 1;
+            tblHistory.setRowSelectionInterval(row, row);
+            tblHistory.scrollRectToVisible(tblHistory.getCellRect(row, 0, true));
         } catch (ValidationException | DuplicateIdException | NotFoundException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi lập phiếu", JOptionPane.ERROR_MESSAGE);
         } catch (Exception ex) {
@@ -366,12 +377,12 @@ public class ImportPanel extends JPanel {
     }
 
     private void viewHistoryDetail() {
+        historyDetailTableModel.setRowCount(0);
         int selected = tblHistory.getSelectedRow();
         if (selected >= 0) {
             String receiptId = (String) historyTableModel.getValueAt(selected, 0);
             try {
                 ImportReceipt ir = appController.getImportService().getReceiptById(receiptId);
-                historyDetailTableModel.setRowCount(0);
                 for (ImportDetail d : ir.getDetails()) {
                     historyDetailTableModel.addRow(new Object[]{
                             d.getProductId(),

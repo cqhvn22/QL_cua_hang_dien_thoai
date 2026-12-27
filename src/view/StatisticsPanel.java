@@ -156,8 +156,8 @@ public class StatisticsPanel extends JPanel {
             int row = tblInvoices.getSelectedRow();
             if (row < 0) { JOptionPane.showMessageDialog(this, "Chọn hóa đơn cần xuất."); return; }
             try {
-                Invoice inv = appController.getSalesService().getInvoiceById((String)invoiceTableModel.getValueAt(row,0));
-                String path = appController.getSalesService().exportInvoiceToTxt(inv);
+                String id = (String) invoiceTableModel.getValueAt(row, 0);
+                String path = appController.getSalesService().exportInvoiceToTxt(id);
                 JOptionPane.showMessageDialog(this, "Đã xuất " + path);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Không xuất được hóa đơn", JOptionPane.ERROR_MESSAGE);
@@ -329,12 +329,12 @@ public class StatisticsPanel extends JPanel {
     }
 
     private void showSelectedInvoiceDetails() {
+        detailTableModel.setRowCount(0);
         int selected = tblInvoices.getSelectedRow();
         if (selected >= 0) {
             String invId = (String) invoiceTableModel.getValueAt(selected, 0);
             try {
                 Invoice inv = appController.getSalesService().getInvoiceById(invId);
-                detailTableModel.setRowCount(0);
                 for (InvoiceDetail d : inv.getDetails()) {
                     detailTableModel.addRow(new Object[]{
                             d.getProductId(),
@@ -344,7 +344,11 @@ public class StatisticsPanel extends JPanel {
                             FormatUtil.formatCurrency(d.getTotalAmount())
                     });
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ex) {
+                detailTableModel.setRowCount(0);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Không đọc được hóa đơn " + invId,
+                        JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 }

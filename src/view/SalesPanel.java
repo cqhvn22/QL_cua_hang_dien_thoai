@@ -74,10 +74,7 @@ public class SalesPanel extends JPanel {
             String id = JOptionPane.showInputDialog(this,"Mã hóa đơn đã lưu",lastInvoice == null ? "" : lastInvoice);
             if (id == null) return;
             try {
-                Invoice inv = appController.getSalesService().getInvoiceById(id);
-                if (!appController.isAdmin() && !appController.getCurrentUser().getUsername().equals(inv.getSellerUsername()))
-                    throw new ValidationException("Chỉ xuất lại được hóa đơn do bạn lập.");
-                String path = appController.getSalesService().exportInvoiceToTxt(inv);
+                String path = appController.getSalesService().exportInvoiceToTxt(id);
                 JOptionPane.showMessageDialog(this,"Đã xuất " + path);
             } catch (Exception ex) { error(ex.getMessage()); }
         });
@@ -141,6 +138,9 @@ public class SalesPanel extends JPanel {
         JPanel leftBottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
         leftBottom.setOpaque(false);
         spQuantity = new JSpinner(new SpinnerNumberModel(1, 1, 100, 1));
+        // Keep invalid input visible until addToCart validates the entire text.
+        var quantityField = ((JSpinner.DefaultEditor) spQuantity.getEditor()).getTextField();
+        quantityField.setFocusLostBehavior(JFormattedTextField.PERSIST);
         spQuantity.setFont(UIStyle.FONT_BOLD);
         spQuantity.setPreferredSize(new Dimension(65, 34));
 
@@ -339,17 +339,23 @@ public class SalesPanel extends JPanel {
         String productId = (String) productTableModel.getValueAt(selectedRow, 0);
         try {
             Product p = appController.getProductService().getProductById(productId);
-            spQuantity.commitEdit();
-            int qtyToBuy = (Integer) spQuantity.getValue();
+            var editor = ((JSpinner.DefaultEditor) spQuantity.getEditor()).getTextField();
+            int qtyToBuy = ValidationUtil.validateStrictPositiveInt(editor.getText(), "Số lượng");
+            int maximum = (Integer) ((SpinnerNumberModel) spQuantity.getModel()).getMaximum();
+            if (qtyToBuy > maximum) throw new ValidationException("Mỗi lần thêm tối đa " + maximum + " chiếc.");
+            spQuantity.setValue(qtyToBuy);
 
             // Check if already in cart
-            int inCartQty = 0;
+            InvoiceDetail existing = null;
             for (InvoiceDetail d : cartItems) {
                 if (d.getProductId().equalsIgnoreCase(productId)) {
-                    inCartQty = d.getQuantity();
+                    existing = d;
                     break;
                 }
             }
+            if (existing != null && existing.getUnitPrice() != p.getPrice())
+                throw new ValidationException("Giá bán đã đổi. Hãy bỏ " + p.getName() + " khỏi giỏ rồi thêm lại.");
+            int inCartQty = existing == null ? 0 : existing.getQuantity();
 
             if ((long) inCartQty + qtyToBuy > p.getStockQuantity()) {
                 throw new InsufficientStockException(
@@ -358,21 +364,15 @@ public class SalesPanel extends JPanel {
                 );
             }
 
-            // Add or update cart item
-            boolean found = false;
-            for (InvoiceDetail d : cartItems) {
-                if (d.getProductId().equalsIgnoreCase(productId)) {
-                    d.setQuantity(d.getQuantity() + qtyToBuy);
-                    found = true;
-                    break;
-                }
-            }
-
-            if (!found) {
+            if (existing == null) {
                 cartItems.add(new InvoiceDetail(p.getId(), p.getName(), qtyToBuy, p.getPrice()));
+            } else {
+                existing.setQuantity(inCartQty + qtyToBuy);
             }
 
             refreshCartTable();
+        } catch (ValidationException ex) {
+            error(ex.getMessage());
         } catch (InsufficientStockException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Hết hàng / Tồn kho không đủ", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
@@ -384,6 +384,7 @@ public class SalesPanel extends JPanel {
         int selected = tblCart.getSelectedRow();
         if (selected >= 0 && selected < cartItems.size()) {
             cartItems.remove(selected);
+            if (cartItems.isEmpty()) txtDiscount.setText("0");
             refreshCartTable();
         } else {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn sản phẩm trong giỏ cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -463,8 +464,7 @@ public class SalesPanel extends JPanel {
         String id = txtInvoiceId.getText().trim();
         try {
             boolean manual = c == guest || !name.equals(c.getName()) || !phone.equals(c.getPhone());
-            Invoice invoice = new Invoice(id,manual ? "KH_LE" : c.getId(),name,phone,
-                    appController.getCurrentUser().getUsername());
+            Invoice invoice = new Invoice(id, manual ? "KH_LE" : c.getId(), name, phone, null);
             for (InvoiceDetail d : cartItems) invoice.addDetail(d);
             invoice.setDiscount(discount());
             appController.getSalesService().createInvoice(invoice);
@@ -497,6 +497,7 @@ public class SalesPanel extends JPanel {
         txtInvoiceId.setText("HD" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMddHHmmssSSS")));
         txtDiscount.setText("0");
         spQuantity.setValue(1);
+        ((JSpinner.DefaultEditor) spQuantity.getEditor()).getTextField().setValue(1);
         cartItems.clear();
         refreshCartTable();
     }

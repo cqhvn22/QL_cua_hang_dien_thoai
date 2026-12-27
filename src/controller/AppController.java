@@ -48,8 +48,8 @@ public class AppController {
                 || importReceiptRepository.findAll().stream().flatMap(i -> i.getDetails().stream()).anyMatch(d -> id.equalsIgnoreCase(d.getProductId())));
         this.customerService = new CustomerService(customerRepository, this::isAdmin, id ->
                 invoiceRepository.findAll().stream().anyMatch(i -> id.equalsIgnoreCase(i.getCustomerId())));
-        this.importService = new ImportService(importReceiptRepository, productService);
-        this.salesService = new SalesService(invoiceRepository, productService);
+        this.importService = new ImportService(importReceiptRepository, productService, userService);
+        this.salesService = new SalesService(invoiceRepository, productService, userService);
         this.statisticsService = new StatisticsService(productService, salesService, importService, customerService, this::isAdmin);
     }
 
