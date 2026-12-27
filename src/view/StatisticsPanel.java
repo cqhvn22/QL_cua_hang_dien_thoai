@@ -152,7 +152,7 @@ public class StatisticsPanel extends JPanel {
             try {
                 String id = (String) invoiceTableModel.getValueAt(row, 0);
                 String path = appController.getSalesService().exportInvoiceToTxt(id);
-                JOptionPane.showMessageDialog(this, "Đã xuất " + path);
+                appController.openInvoice(path);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Không xuất được hóa đơn", JOptionPane.ERROR_MESSAGE);
             }

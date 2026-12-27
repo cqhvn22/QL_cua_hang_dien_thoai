@@ -10,6 +10,15 @@ import view.*;
 class Pos extends UiCheck {
  static String label;
  static String last;
+ static final java.util.List<Path> opened=new ArrayList<>();
+ static void init(){
+  Check.init(new controller.AppController(){
+   @Override public void openInvoice(String path){
+    if(!Files.isRegularFile(Path.of(path)))throw new AssertionError("Missing invoice "+path);
+    opened.add(Path.of(path));
+   }
+  });
+ }
  static void closeDialogs(){
    for(Window w:Window.getWindows()) if(w instanceof JDialog d && d.isShowing()){
     try{
@@ -53,17 +62,24 @@ class Pos extends UiCheck {
    }
    if(demo)box(sales,"txtDiscount").setText("500000");
    if(id.equals("FAILTXT"))Files.createDirectories(file);
-   capture("cart-"+id);label=id;last=null;
+   capture("cart-"+id);label=id;last=null;opened.clear();
    checkout.doClick(0);
    test("Reset "+id,!checkout.isEnabled() && tbl(sales,"tblCart").getRowCount()==0,"cart cleared once");
    var v=s.getInvoiceById(id);
-   test("POS "+id,v.getCustomerId().equals("KH_LE") && (demo ? last.equals("Thanh toán hoàn tất") : last.equals("Kiểm tra giao dịch")),"guest and expected dialog");log(id+" customer="+v.getCustomerId()+" name="+v.getCustomerName()+" amount="+(long)v.getFinalAmount()+" stock="+disk()+" txt="+Files.isRegularFile(file));
+   test("POS "+id,v.getCustomerId().equals("KH_LE") && (demo
+        ? last==null && opened.equals(java.util.List.of(file))
+        : "Kiểm tra giao dịch".equals(last) && opened.isEmpty()),"auto-open only after successful export");
    if(demo){
      test("Direct payment",disk()==6 && v.getFinalAmount()==19500000 &&
           Files.readString(file).replaceAll("[.,]","").contains("19500000"),"paid total and TXT match");
      m.showContentCard("STATISTICS");var stats=get(m,"statisticsPanel");tbl(stats,"tblInvoices").setRowSelectionInterval(0,0);capture("stat");log("TC16 UI sales="+(long)st.getTotalRevenue());
      var details=(javax.swing.table.DefaultTableModel)get(stats,"detailTableModel");
      test("Invoice details",details.getRowCount()>0,"details visible");
+     opened.clear();
+     var buttons=new ArrayList<JButton>();
+     StaffCheck.collect((Container)stats,JButton.class,buttons);
+     buttons.stream().filter(b->"Xuất lại TXT".equals(b.getText())).findFirst().orElseThrow().doClick(0);
+     test("Reprint",opened.equals(java.util.List.of(file)) && disk()==6,"open selected TXT without another sale");
      tbl(stats,"tblInvoices").getModel().setValueAt("MISSING",0,0);
      label="missing";action(stats,"showSelectedInvoiceDetails");
      test("Missing invoice",details.getRowCount()==0 && "Không đọc được hóa đơn MISSING".equals(last),"clear and report");
@@ -127,6 +143,21 @@ class Pos extends UiCheck {
   label="brand";
   action(panel,"addProduct");
   test("Typed brand",p.getProductById("CUSTOM").getBrand().equals("Custom Brand"),"use editor text without Enter");
+  var brands=(JComboBox<?>)get(panel,"cbBrand");
+  test("Brand dropdown",hasBrand(brands,"Custom Brand"),"new brand available immediately");
+  var table=tbl(panel,"tblProduct");
+  table.setRowSelectionInterval(table.getRowCount()-1,table.getRowCount()-1);
+  brands.getEditor().setItem("Huawei");
+  label="brand-update";
+  action(panel,"updateProduct");
+  test("Brand update",hasBrand(brands,"Huawei") && !hasBrand(brands,"Custom Brand"),"refresh after edit");
+  p.addProduct(new Product("CUSTOM2","Demo Phone 2","HUAWEI",100000,80000,0,""));
+  var reopened=new ProductPanel(new controller.AppController());
+  reopened.loadData();
+  var refreshed=(JComboBox<?>)get(reopened,"cbBrand");
+  test("Brand reload",hasBrand(refreshed,"Huawei") && !hasBrand(refreshed,"HUAWEI")
+       && hasBrand(refreshed,"Apple") && refreshed.getItemAt(refreshed.getItemCount()-1).equals("Khác"),
+       "saved brands restored without duplicates");
 
   m.showContentCard("IMPORT");
   Object imp=get(m,"importPanel");
@@ -155,6 +186,10 @@ class Pos extends UiCheck {
   history.setRowSelectionInterval(0,0);
   history.clearSelection();
   test("Import details",tbl(imp,"tblHistoryDetail").getRowCount()==0,"clear on deselection");
+ }
+ static boolean hasBrand(JComboBox<?> brands, String name) {
+  for (int i=0;i<brands.getItemCount();i++) if (name.equals(brands.getItemAt(i))) return true;
+  return false;
  }
  public static void main(String[] args)throws Exception{
   if(!Files.exists(Path.of("../.isolated-tech-check"))||!Path.of("").toAbsolutePath().getFileName().toString().equals("pos")||Files.exists(Path.of("data")))throw new IllegalStateException();

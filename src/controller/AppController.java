@@ -7,6 +7,11 @@ import service.*;
 import util.DataInitializer;
 import view.MainFrame;
 
+import javax.swing.JOptionPane;
+import java.awt.Desktop;
+import java.io.File;
+import java.io.IOException;
+
 public class AppController {
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
@@ -25,6 +30,7 @@ public class AppController {
     private MainFrame mainFrame;
 
     public AppController() {
+        // Phục hồi trước khi đọc các tệp để tránh nạp tồn kho mới cùng danh sách hóa đơn cũ.
         util.FileIOUtil.recover();
         boolean firstRun = util.DataInitializer.isNewStore();
         this.userRepository = new UserRepository();
@@ -54,6 +60,17 @@ public class AppController {
 
     public MainFrame getMainFrame() {
         return mainFrame;
+    }
+
+    public void openInvoice(String path) {
+        File file = new File(path).getAbsoluteFile();
+        try {
+            Desktop.getDesktop().open(file);
+        } catch (IOException | RuntimeException ex) {
+            JOptionPane.showMessageDialog(mainFrame,
+                    "Đã lưu hóa đơn nhưng không thể tự mở tệp TXT.\nBạn có thể mở tệp tại:\n" + file,
+                    "Hóa đơn đã lưu", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     public User getCurrentUser() {

@@ -21,7 +21,6 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -71,7 +70,7 @@ public class SalesPanel extends JPanel {
             if (id == null) return;
             try {
                 String path = appController.getSalesService().exportInvoiceToTxt(id);
-                JOptionPane.showMessageDialog(this,"Đã xuất " + path);
+                appController.openInvoice(path);
             } catch (Exception ex) { error(ex.getMessage()); }
         });
         add(Page.toolbar(lblTitle, retry, 0), BorderLayout.NORTH);
@@ -130,6 +129,7 @@ public class SalesPanel extends JPanel {
         leftBottom.setOpaque(false);
         spQuantity = new JSpinner(new SpinnerNumberModel(1, 1, 100, 1));
         var quantityField = ((JSpinner.DefaultEditor) spQuantity.getEditor()).getTextField();
+        // Giữ nguyên nội dung khi rời ô để kiểm tra cả chuỗi, tránh đọc nhầm “2abc” thành 2.
         quantityField.setFocusLostBehavior(JFormattedTextField.PERSIST);
         spQuantity.setFont(UIStyle.FONT_BOLD);
         spQuantity.setPreferredSize(new Dimension(65, 34));
@@ -273,6 +273,7 @@ public class SalesPanel extends JPanel {
         searchProducts();
         Customer selected = (Customer) cbCustomer.getSelectedItem();
         Customer next = guest;
+        // Tạm bỏ qua sự kiện chọn khách khi nạp lại danh sách để giữ tên và số điện thoại khách lẻ đang nhập.
         loading = true;
         cbCustomer.removeAllItems();
         cbCustomer.addItem(guest);
@@ -448,16 +449,8 @@ public class SalesPanel extends JPanel {
             for (InvoiceDetail d : cartItems) invoice.addDetail(d);
             invoice.setDiscount(discount());
             appController.getSalesService().createInvoice(invoice);
-            String path = "data/invoices/" + id + ".txt";
             finish(id);
-            int open = JOptionPane.showOptionDialog(this,
-                    "Đã thanh toán " + FormatUtil.formatCurrency(invoice.getFinalAmount())
-                    + "\nĐã lưu " + path, "Thanh toán hoàn tất", JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.INFORMATION_MESSAGE, null, new String[]{"Mở hóa đơn","Đóng"}, "Đóng");
-            if (open == 0) {
-                try { Desktop.getDesktop().open(new File(path)); }
-                catch (Exception ex) { error("Hóa đơn đã lưu. Mở thủ công tại " + path); }
-            }
+            appController.openInvoice(service.SalesService.invoicePath(id));
         } catch (service.SalesService.ExportFailed ex) {
             finish(id);
             error(ex.getMessage());

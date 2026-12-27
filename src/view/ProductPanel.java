@@ -15,7 +15,9 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 
 public class ProductPanel extends JPanel {
     private final AppController appController;
@@ -38,7 +40,7 @@ public class ProductPanel extends JPanel {
     private JButton btnDelete;
     private JButton btnClear;
 
-    private static final String[] BRANDS = {"Apple", "Samsung", "Xiaomi", "OPPO", "Vivo", "Realme", "ASUS", "Sony", "Khác"};
+    private static final String[] DEFAULT_BRANDS = {"Apple", "Samsung", "Xiaomi", "OPPO", "Vivo", "Realme", "ASUS", "Sony"};
 
     public ProductPanel(AppController appController) {
         this.appController = appController;
@@ -106,8 +108,9 @@ public class ProductPanel extends JPanel {
 
         txtId = UIStyle.createTextField();
         txtName = UIStyle.createTextField();
-        cbBrand = UIStyle.createComboBox(BRANDS);
+        cbBrand = UIStyle.createComboBox(DEFAULT_BRANDS);
         cbBrand.setEditable(true);
+        cbBrand.setMaximumRowCount(12);
         txtPrice = UIStyle.createTextField();
         txtCostPrice = UIStyle.createTextField();
         txtStock = UIStyle.createTextField();
@@ -192,12 +195,27 @@ public class ProductPanel extends JPanel {
         parent.add(Box.createVerticalStrut(5));
     }
 
+    private void refreshBrands(List<Product> products) {
+        // Dùng tên viết thường để lọc trùng, giữ cách viết gốc khi hiển thị.
+        var brands = new LinkedHashMap<String, String>();
+        for (String brand : DEFAULT_BRANDS) brands.put(brand.toLowerCase(Locale.ROOT), brand);
+        for (Product product : products) {
+            String brand = product.getBrand();
+            if (brand == null || brand.isBlank()) continue;
+            brand = brand.strip();
+            if (!brand.equalsIgnoreCase("Khác")) brands.putIfAbsent(brand.toLowerCase(Locale.ROOT), brand);
+        }
+        brands.put("khác", "Khác");
+        cbBrand.setModel(new DefaultComboBoxModel<>(brands.values().toArray(String[]::new)));
+    }
+
     public void loadData() {
         updateRolePermissions();
         clearForm();
         txtSearch.setText("");
         tableModel.setRowCount(0);
         List<Product> products = appController.getProductService().getAllProducts();
+        refreshBrands(products);
         for (Product p : products) {
             tableModel.addRow(new Object[]{
                     p.getId(),

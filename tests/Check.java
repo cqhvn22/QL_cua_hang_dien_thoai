@@ -19,7 +19,8 @@ class Check {
  static SalesService s;
  static ImportService im;
  static StatisticsService st;
- static void init(){a=new AppController(); p=a.getProductService();s=a.getSalesService();im=a.getImportService();st=a.getStatisticsService();}
+ static void init(){init(new AppController());}
+ static void init(AppController app){a=app; p=a.getProductService();s=a.getSalesService();im=a.getImportService();st=a.getStatisticsService();}
  static void log(Object x){System.out.println(x);}
  static void test(String id,boolean ok,Object msg){log(id+" "+(ok?"PASS":"FAIL")+" | "+msg); if(!ok) throw new AssertionError(id);}
  interface Op {void run() throws Exception;}
@@ -40,6 +41,19 @@ class Check {
        "walk-in customer ID is reserved");
   var printed=Files.readString(Path.of(s.exportInvoiceToTxt("HD001")));
   test("Full invoice name",printed.contains("[DT01] iPhone 15 Pro Max 256GB"),"model and storage visible");
+  var hd002=Files.readString(Path.of(s.exportInvoiceToTxt("HD002")));
+  test("Invoice layout",hd002.contains("Địa chỉ: TP Hà Nội") && hd002.contains("Hotline: 1900 8989")
+       && hd002.contains("44.480.000 đ") && hd002.contains("1 đổi 1 trong 30 ngày")
+       && hd002.lines().allMatch(line->line.length()<=53),"contact, total and warranty fit the receipt");
+  var wide=s.getInvoiceById("HD002");
+  wide.setId("H".repeat(64));
+  wide.setCustomerName("Nguyễn Thị ".repeat(9)+"Lan");
+  wide.getDetails().get(0).setProductName("Máy "+"A".repeat(90)+" 1TB");
+  var wrapped=util.InvoiceText.format(wide);
+  var compact=wrapped.replaceAll("\\s+","");
+  test("Long invoice fields",wrapped.lines().allMatch(line->line.length()<=53)
+       && compact.contains(wide.getId()) && compact.contains("NguyễnThị".repeat(9)+"Lan")
+       && compact.contains("Máy"+"A".repeat(90)+"1TB"),"wrap without truncating data");
   var q=prod("TEST01");q.setPrice(11000000);p.addProduct(q);p.updateProduct(prod("TEST01"),q);
   var original=p.getProductById("TEST01");
   var edited=p.getProductById("TEST01");edited.setStockQuantity(99);

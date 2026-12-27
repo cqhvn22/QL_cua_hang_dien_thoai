@@ -44,7 +44,7 @@ Dùng **bản sao cả thư mục dự án** nếu muốn giữ nguyên số li�
 
 1. Đăng nhập bằng `admin`, vào **Bán hàng**, tìm `DT04` và nhấp đúp để thêm 1 máy giá 21.990.000 đ.
 2. Giữ **Khách lẻ**, nhập giảm giá `500000` và kiểm tra số tiền khách phải trả là **21.490.000 đ**.
-3. Bấm **Thanh toán và xuất hóa đơn** một lần. Chọn **Mở hóa đơn** để kiểm tra mã máy, tên đầy đủ, số lượng và số tiền.
+3. Bấm **Thanh toán và xuất hóa đơn** một lần. Tệp TXT tự mở để bạn kiểm tra mã máy, tên đầy đủ, số lượng và số tiền.
 4. Vào **Sản phẩm** để kiểm tra `DT04` còn **4 máy**. Trong **Thống kê**, chọn **Bỏ lọc**. Kết quả dự kiến là **4 hóa đơn, 7 máy đã bán và 162.930.000 đ doanh thu**.
 
 ## Quy tắc nghiệp vụ
@@ -65,7 +65,7 @@ Các dòng liên tiếp cùng mã và cùng giá được gộp. Các mức giá
 
 - Số lượng phải là số nguyên dương. Giảm giá tính bằng đồng, từ 0 đến tổng tiền hàng. Xóa món cuối cùng sẽ đưa giảm giá về 0.
 - Khi thanh toán, phần mềm kiểm tra lại giá và tồn kho. Nếu giá thay đổi, bỏ sản phẩm khỏi giỏ rồi thêm lại. Người lập hóa đơn và phiếu nhập được lấy từ phiên đăng nhập.
-- Hóa đơn và thay đổi tồn kho được lưu cùng nhau. Bản in TXT nằm trong `data/invoices/`. Thống kê đọc từ `invoices.dat`, nên số tệp TXT có thể ít hơn số hóa đơn.
+- Hóa đơn và thay đổi tồn kho được lưu cùng nhau. Sau khi xuất hoặc xuất lại, ứng dụng tự mở tệp TXT bằng trình đọc mặc định. Nếu không mở được, hãy xem tệp trong `data/invoices/`. Thống kê đọc từ `invoices.dat`, nên số tệp TXT có thể ít hơn số hóa đơn.
 - Nếu phần mềm báo **đã lưu hóa đơn và trừ kho** nhưng xuất TXT thất bại, hãy chọn **Xuất lại TXT** thay vì thanh toán lần nữa. Nhân viên nhập mã hóa đơn mình lập ở **Bán hàng**. Quản lý có thể chọn bất kỳ hóa đơn nào trong **Thống kê** để xuất lại.
 
 ### Thống kê và nhân viên
